@@ -9,6 +9,7 @@ $qe_title = 'Chỉnh sửa hàng loạt';
 // 2. Bắt đầu gom nhóm HTML cho $qe_content bằng Output Buffering
 ob_start();
 ?>
+	<?php wp_nonce_field('wpsp_lite_bulk_edit_users', '_wpsp_lite_bulk_nonce', false); ?>
 
 	<div class="row">
 		<div class="col col-auto">
