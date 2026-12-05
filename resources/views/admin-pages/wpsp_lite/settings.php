@@ -1,5 +1,6 @@
 <form method="POST">
     <input name="action" value="save_settings" type="hidden"/>
+    <?php wp_nonce_field('wpsp_lite_save_settings'); ?>
 
 	<div id="poststuff">
 		<div id="post-body" class="metabox-holder columns-<?php echo htmlspecialchars($screen_columns ?? 2, ENT_QUOTES, 'UTF-8'); ?>">

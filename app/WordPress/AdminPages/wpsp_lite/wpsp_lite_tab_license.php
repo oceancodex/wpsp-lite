@@ -169,7 +169,7 @@ class wpsp_lite_tab_license extends BaseAdminPage {
 	public function edit(Request $request, $id) {}
 
 	public function update(Request $request) {
-//		check_admin_referer('save_license_key');
+		$this->verifyAdminAction('wpsp_lite_save_license_key');
 
 		try {
 			$settings = $request->get('settings');

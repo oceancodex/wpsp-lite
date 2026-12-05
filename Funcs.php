@@ -175,29 +175,49 @@ class Funcs extends \WPSPCORELITE\Funcs {
 	 * Tự động hiển thị admin notice khi thực hiện các actions.
 	 */
 	public static function actionNotice(?Request $request = null) {
-		if ($request?->query('saved') || isset($_GET['saved'])) {
-			Funcs::notice(Funcs::trans('Saved', true), $_GET['notice_type'] ?? 'success');
+		/**
+		 * Giá trị lấy từ URL (?error=..., ?message=..., ?notice_type=...) là dữ liệu không tin cậy.
+		 * Notice được in ra không escape (header.php / {!! $notice !!}), nên phải escape trước khi
+		 * đưa vào, và notice_type chỉ nhận các giá trị hợp lệ (chống XSS phản chiếu).
+		 */
+		$query = function($key) use ($request) {
+			$value = $request?->query($key);
+			if ($value === null && isset($_GET[$key])) {
+				$value = wp_unslash($_GET[$key]);
+			}
+			return is_scalar($value) ? (string)$value : null;
+		};
+
+		$type = function($default) use ($query) {
+			$type = $query('notice_type');
+			return in_array($type, ['success', 'info', 'warning', 'error'], true) ? $type : $default;
+		};
+
+		$flags = [
+			'saved'     => 'Saved',
+			'updated'   => 'Updated',
+			'trashed'   => 'Trashed',
+			'untrashed' => 'Untrashed',
+			'deleted'   => 'Deleted',
+			'locked'    => 'Locked',
+		];
+
+		foreach ($flags as $flag => $text) {
+			if ($query($flag) !== null) {
+				Funcs::notice(esc_html(Funcs::trans($text, true)), $type('success'));
+				return;
+			}
 		}
-		elseif ($request?->query('updated') || isset($_GET['updated'])) {
-			Funcs::notice(Funcs::trans('Updated', true), $_GET['notice_type'] ?? 'success');
+
+		$error = $query('error');
+		if ($error !== null && $error !== '') {
+			Funcs::notice(esc_html($error), $type('error'));
+			return;
 		}
-		elseif ($request?->query('trashed') ?? isset($_GET['trashed'])) {
-			Funcs::notice(Funcs::trans('Trashed', true), $_GET['notice_type'] ?? 'success');
-		}
-		elseif ($request?->query('untrashed') ?? isset($_GET['untrashed'])) {
-			Funcs::notice(Funcs::trans('Untrashed', true), $_GET['notice_type'] ?? 'success');
-		}
-		elseif ($request?->query('deleted') ?? isset($_GET['deleted'])) {
-			Funcs::notice(Funcs::trans('Deleted', true), $_GET['notice_type'] ?? 'success');
-		}
-		elseif ($request?->query('locked') ?? isset($_GET['locked'])) {
-			Funcs::notice(Funcs::trans('Locked', true), $_GET['notice_type'] ?? 'success');
-		}
-		elseif ($error = ($request?->query('error') ?? $_GET['error'] ?? null)) {
-			Funcs::notice(Funcs::trans('%s', ['%s' => $_GET['error'] ?? $err ?? '']), $_GET['notice_type'] ?? 'error');
-		}
-		elseif ($message = ($request?->query('message') ?? $_GET['message'] ?? null)) {
-			Funcs::notice(Funcs::trans('%s', ['%s' => $_GET['message'] ?? $msg ?? '']), $_GET['notice_type'] ?? 'info');
+
+		$message = $query('message');
+		if ($message !== null && $message !== '') {
+			Funcs::notice(esc_html($message), $type('info'));
 		}
 	}
 
