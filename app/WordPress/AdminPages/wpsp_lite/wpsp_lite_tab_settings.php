@@ -211,6 +211,7 @@ class wpsp_lite_tab_settings extends BaseAdminPage {
 	public function edit(Request $request, $id) {}
 
 	public function update(Request $request) {
+		$this->verifyAdminAction('wpsp_lite_save_settings');
 //		dd($this->request->route());
 
 //		try {
