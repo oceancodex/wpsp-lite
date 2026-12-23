@@ -12,7 +12,7 @@ class AuthenticationMiddleware {
 	use RouteTrait;
 
 	public function handle(Request $request, Closure $next, $args = []) {
-		if (is_user_logged_in()) {
+		if (!is_user_logged_in()) {
 			$requestPath = ltrim($request->getRequestUri(), '/\\');
 
 			/**
@@ -47,10 +47,10 @@ class AuthenticationMiddleware {
 							wp_send_json(Funcs::response(false, null, 'Authentication false'), 403);
 						}
 						else {
-							return wp_redirect(Funcs::route('RewriteFrontPages', 'wpsp_lite_auth.login', true));
+							// Phải exit: wp_redirect() trả về true, return true nghĩa là middleware cho qua.
+							wp_redirect(wp_login_url($request->getUri()));
+							exit;
 						}
-
-						return new \WP_HTTP_Response('Authentication false', 403);
 					}
 				}
 
@@ -62,10 +62,10 @@ class AuthenticationMiddleware {
 						wp_send_json(Funcs::response(false, null, 'Authentication false'), 403);
 					}
 					else {
-						return wp_redirect(Funcs::route('AdminPages', 'wpsp_lite.index', ['error' => 'AuthenticationMiddleware'], true));
+						// Phải exit: wp_redirect() trả về true, return true nghĩa là middleware cho qua.
+						wp_redirect(wp_login_url($request->getUri()));
+						exit;
 					}
-
-					return new \WP_HTTP_Response('Authentication false', 403);
 				}
 			}
 
