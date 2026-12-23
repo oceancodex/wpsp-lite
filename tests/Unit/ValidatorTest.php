@@ -50,11 +50,12 @@ class ValidatorTest extends TestCase {
 	public function test_nested_and_wildcard(): void {
 		$data      = ['items' => [['name' => 'a'], ['name' => '']]];
 		$validator = (new Factory())->make($data, ['items.*.name' => 'required']);
-		$this->assertSame(['items.1.name'], array_keys($validator->errors()));
+		$this->assertSame(['items.1.name'], $validator->errors()->keys());
 	}
 
 	public function test_closure_custom_message_and_extension(): void {
-		$factory = (new Factory())->extend('even', fn($attribute, $value) => $value % 2 === 0, ':attribute phải là số chẵn.');
+		$factory = new Factory();
+		$factory->extend('even', fn($attribute, $value) => $value % 2 === 0, ':attribute phải là số chẵn.');
 
 		$errors = $factory->make(['a' => 3, 'b' => 'x', 'c' => ''], [
 			'a' => 'even',
@@ -62,7 +63,10 @@ class ValidatorTest extends TestCase {
 			'c' => 'required',
 		], ['c.required' => 'Hãy nhập c.'])->errors();
 
-		$this->assertSame(['a' => ['a phải là số chẵn.'], 'b' => ['Sai rồi'], 'c' => ['Hãy nhập c.']], $errors);
+		$this->assertSame(['a' => ['a phải là số chẵn.'], 'b' => ['Sai rồi'], 'c' => ['Hãy nhập c.']], $errors->toArray());
+		$this->assertSame('Sai rồi', $errors->first('b'));
+		$this->assertTrue($errors->has('a'));
+		$this->assertFalse($errors->has('z'));
 	}
 
 	public function test_exception_and_unknown_rule(): void {
@@ -75,7 +79,7 @@ class ValidatorTest extends TestCase {
 			$this->assertArrayHasKey('f', $e->errors());
 		}
 
-		$this->expectException(\InvalidArgumentException::class);
+		$this->expectException(\BadMethodCallException::class);
 		(new Factory())->validate(['f' => 'x'], ['f' => 'khong_ton_tai']);
 	}
 

@@ -66,8 +66,7 @@
 		"setup": [],
 		"dev": [],
 		"test": [
-			"@php artisan config:clear --ansi @no_additional_args",
-			"@php artisan test"
+			"@php -d auto_prepend_file=tests/bootstrap.php vendor/bin/phpunit"
 		],
 		"post-install-cmd": [
 			"@php -r \"@unlink('bootstrap/cache/services.php'); @unlink('bootstrap/cache/packages.php');\""
