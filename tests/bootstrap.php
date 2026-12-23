@@ -14,6 +14,12 @@ if (is_file($wpLoad)) {
 	// Test không được làm chạy cron thật của website.
 	defined('DISABLE_WP_CRON') || define('DISABLE_WP_CRON', true);
 
+	// Chỉ bật plugin này trong lúc test, để PHPUnit trong vendor của plugin khác không bị nạp trùng.
+	$GLOBALS['wp_filter']['pre_option_active_plugins'][10]['wpsp_lite_tests'] ??= [
+		'function'      => static fn() => [basename(dirname(__DIR__)) . '/main.php'],
+		'accepted_args' => 1,
+	];
+
 	require_once $wpLoad;
 }
 
