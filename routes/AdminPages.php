@@ -112,7 +112,7 @@ class AdminPages {
 //			Route::get('wpsp&tab=activity_log', [wpsp_lite_tab_activity_log::class, 'index'])->can('view', \WP_User::class)->name('activity_log');
 //			Route::get('wpsp&tab=activity_log', [wpsp_lite_tab_activity_log::class, 'index'])->middleware('can:administrator')->name('activity_log');
 //			Route::get('wpsp&tab=activity_log', [wpsp_lite_tab_activity_log::class, 'index'])->middleware('can:view,'.\WP_User::class)->name('activity_log');
-			Route::get('wpsp_lite_tab_list_users', [wpsp_lite_list_users::class, 'index'])->name('list');
+			Route::get('wpsp_lite_tab_list_users', [wpsp_lite_list_users::class, 'index'])->name('wpsp_lite_tab_list_users');
 			Route::get('wpsp_lite_child_example', [wpsp_lite_child_example::class, 'index'])->name('child_example');
 //			Route::get('wpsp_lite_test_facades', [wpsp_lite_test_facades::class], ['force_init' => true])->name('test_facades');
 			Route::get('wpsp_lite_test_facades_force&tab=list', [wpsp_lite_test_facades::class, 'create'], [
