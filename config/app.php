@@ -142,6 +142,18 @@ return [
     |
     */
 
+	/*
+	|--------------------------------------------------------------------------
+	| License server
+	|--------------------------------------------------------------------------
+	|
+	| Địa chỉ API kiểm tra license key (xem app/WordPress/License/License.php).
+	| Để trống: không gửi license key đi đâu cả.
+	|
+	*/
+
+	'license_check_url' => '',
+
 	'maintenance' => [
 		'driver' => 'file',
 		'store' => 'database',

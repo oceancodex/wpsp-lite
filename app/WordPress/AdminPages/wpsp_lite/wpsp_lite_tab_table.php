@@ -4,6 +4,7 @@ namespace WPSPLITE\App\WordPress\AdminPages\wpsp_lite;
 
 use WPSPCORELITE\App\Http\Request;
 use WPSPCORELITE\App\WordPress\AdminPages\BaseAdminPage;
+use WPSPLITE\App\Models\ActivityLogModel;
 use WPSPLITE\App\Models\SettingsModel;
 use WPSPLITE\App\Widen\Traits\InstancesTrait;
 use WPSPLITE\Funcs;
@@ -151,8 +152,8 @@ class wpsp_lite_tab_table extends BaseAdminPage {
 		 * Bằng cách kiểm tra params trong URL.
 		 */
 		$isListPage = !Funcs::hasQueryParams($this->request->getQueryString(), [
-			['action' => 'show'],
-			['action' => 'create'],
+			['doaction' => 'show'],
+			['doaction' => 'create'],
 		]);
 
 		if ($isListPage) {
@@ -183,24 +184,20 @@ class wpsp_lite_tab_table extends BaseAdminPage {
 
 	public function update(Request $request) {
 		$this->verifyAdminAction('wpsp_lite_create_setting');
-		try {
-			$key = $this->request->get('key');
-			if (!$key) throw new \Exception('Key is required. Please try again.');
-			$value   = $this->request->get('value');
-			$setting = SettingsModel::query()->create([
-				'key'   => $key,
-				'value' => $value,
-			]);
-			if ($setting) {
-				Funcs::notice(Funcs::trans('Create successfully', null, true), 'success');
-			}
-			else {
-				Funcs::notice(Funcs::trans('Create failed', null, true), 'error');
-			}
-		}
-		catch (\Throwable $e) {
-			Funcs::notice($e->getMessage(), 'error');
-		}
+
+		$data = $request->validate([
+			'key'   => ['required', 'regex:/^[A-Za-z0-9_.-]{1,100}$/D', function($attribute, $value, $fail) {
+				if (SettingsModel::where('key', $value)->exists()) {
+					$fail('Key "' . $value . '" đã tồn tại.');
+				}
+			}],
+			'value' => 'nullable|string|max:5000',
+		]);
+
+		SettingsModel::create(['key' => $data['key'], 'value' => sanitize_textarea_field((string)($data['value'] ?? ''))]);
+
+		ActivityLogModel::record('table', 'Thêm setting: ' . $data['key']);
+		$this->redirectWith(Funcs::route('AdminPages', 'wpsp_lite.table.index', true), ['saved' => 'true']);
 	}
 
 	public function destroy(Request $request) {}

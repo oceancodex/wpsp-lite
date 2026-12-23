@@ -36,7 +36,6 @@ class Ajaxs {
 				});
 			});
 		});
-		Route::post('wpsp_lite_handle_database', [AjaxsController::class, 'handleDatabase'])->name('handle_database');
 	}
 
 	/*

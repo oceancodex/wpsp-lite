@@ -29,12 +29,7 @@ if (!function_exists('wpsp_lite_env')) {
 }
 if (!function_exists('wpsp_lite_auth')) {
 	function wpsp_lite_auth($guard = null) {
-		if (class_exists('\WPSPCORELITE\App\Auth\Auth')) {
-			return Auth::instance()->guard($guard);
-		}
-		else {
-			return null;
-		}
+		return Funcs::auth($guard);
 	}
 }
 if (!function_exists('wpsp_lite_route')) {

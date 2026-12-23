@@ -14,6 +14,8 @@
         Sign in
     </div>
 
+    <?php echo $this->include('auth.message'); ?>
+
     <form method="POST" action="<?php echo esc_url(wpsp_lite_route('Apis', 'auth.login', true)); ?>" class="form">
 	    <?php wpsp_lite_nonce_field('wp_rest'); ?>
         <label for="login">Username or email address</label>

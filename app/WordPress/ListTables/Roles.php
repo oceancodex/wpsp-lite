@@ -5,7 +5,6 @@ namespace WPSPLITE\App\WordPress\ListTables;
 use WPSPLITE\App\Services\TestService;
 use WPSPLITE\App\Widen\Support\Facades\Cache;
 use WPSPLITE\App\Widen\Traits\InstancesTrait;
-use Spatie\Permission\Models\Role as RoleModel;
 use WPSPLITE\Funcs;
 use WPSPCORELITE\App\WordPress\ListTables\BaseListTable;
 
@@ -39,7 +38,7 @@ class Roles extends BaseListTable {
 	 * Đặt là false để custom enqueue JS cho bulk edit.\
 	 * Mặc định "true" sẽ enqueue bulk-edit.js vào Custom List Table.
 	 */
-	public $bulkEditAssets = true;
+	public $bulkEditAssets = false;
 
 	/**
 	 * Request parameters.\
@@ -54,8 +53,8 @@ class Roles extends BaseListTable {
 
 	private $paged        = null;	// Số trang hiện tại.
 	private $total_items  = 0;		// Tổng số item (sử dụng để phân trang).
-	private $orderby      = 'id';	// Sắp xếp theo cột nào.
-	private $order        = 'desc';	// Kiểu sắp xếp (asc | desc)
+	private $orderby      = 'name';	// Sắp xếp theo cột nào.
+	private $order        = 'asc';	// Kiểu sắp xếp (asc | desc)
 
 	private $currentURL   = null;	// URL base hiện tại không bao gồm sort/paged
 	private $itemsPerPage = 10;		// số dòng hiển thị trên 1 trang
@@ -176,8 +175,7 @@ class Roles extends BaseListTable {
 	 */
 	public function get_bulk_actions() {
 		return [
-			'bulk_edit' => 'Bulk Edit',
-			'delete'    => 'Delete',
+			'delete' => 'Delete',
 		];
 	}
 
@@ -185,57 +183,19 @@ class Roles extends BaseListTable {
 	 * Xử lý bulk action khi user bấm Apply.
 	 */
 	public function process_bulk_action() {
-		// Nếu không có action, không thực thi.
-		if (!$this->current_action()) {
-			return;
-		}
+		$action = $this->verifiedBulkAction('manage_options');
 
-		// Kiểm tra nonce bảo mật
-		if (!empty($_REQUEST['_wpnonce']) && $nonce = $_REQUEST['_wpnonce']) {
-
-			if (!wp_verify_nonce($nonce, 'bulk-' . $this->_args['plural'])) {
-				wp_die('Sorry, you are not allowed to access this page.');
-			}
-
-			// Bulk delete
-			if ('delete' === $this->current_action()) {
-				$items = $this->request->query('items');
-				if (!empty($items)) {
-					RoleModel::query()->whereIn('id', $items)->delete();
+		if ($action === 'delete') {
+			$errors = [];
+			foreach ($this->selectedNames() as $name) {
+				try {
+					Funcs::roles()->deleteRole($name);
 				}
-
-				// Notice hiển thị trên admin
-				Funcs::notice(Funcs::trans('Deleted successfully'), 'success');
+				catch (\InvalidArgumentException $e) {
+					$errors[] = $e->getMessage();
+				}
 			}
-		}
-
-		// Chuyển hướng, loại bỏ các params thừa.
-		$this->redirectBulkActions(['items'], ['saved' => true]);
-	}
-
-	/**
-	 * Bulk edit form.
-	 */
-	public function bulk_edit_form() {
-		echo Funcs::view('admin-pages.wpsp_lite.users.bulk-edit')->with(['testService' => $this->testService]);
-	}
-
-
-	/**
-	 * ---
-	 * Extra table nav.
-	 * ---
-	 * Hiển thị filter phía trên bảng (dropdown + button)\
-	 * Sử dụng để mở rộng tính năng filter khác.
-	 */
-	public function extra_tablenav($which) {
-		if ($which == 'top') {
-			echo '<div class="alignleft actions bulkactions">';
-			echo '<select name="c" id="filter-by-sites"><option value="">Select category</option>';
-			echo '<option value="category_1">Category 1</option>';
-			echo '</select>';
-			echo '<input type="submit" class="button" value="Filter"/>';
-			echo '</div>';
+			$this->redirectBulkActions(['items'], $errors ? ['error' => rawurlencode(implode(' ', $errors))] : ['deleted' => 'true']);
 		}
 	}
 
@@ -249,9 +209,9 @@ class Roles extends BaseListTable {
 	public function get_columns() {
 		return [
 			'cb'         => '<input type="checkbox" />',
-			'id'         => 'ID',
-			'name'       => 'Name',
-			'guard_name' => 'Guard name',
+			'name'         => 'Name',
+			'display_name' => 'Display name',
+			'users'        => 'Users',
 		];
 	}
 
@@ -268,9 +228,9 @@ class Roles extends BaseListTable {
 	 */
 	public function get_sortable_columns() {
 		return [
-			'id'         => ['id', false],
-			'name'       => ['name', false],
-			'guard_name' => ['guard_name', false],
+			'name'         => ['name', false],
+			'display_name' => ['display_name', false],
+			'users'        => ['users', false],
 		];
 	}
 
@@ -287,9 +247,8 @@ class Roles extends BaseListTable {
 	 */
 	public function column_default($item, $column_name) {
 		switch ($column_name) {
-			case 'id':
-			case 'name':
-			case 'guard_name':
+			case 'display_name':
+			case 'users':
 			default:
 				return esc_html($item[$column_name] ?? '');
 		}
@@ -308,15 +267,19 @@ class Roles extends BaseListTable {
 	/**
 	 * Ví dụ mẫu về column có row actions (view/edit/delete)
 	 */
-	public function column_name($item) {
-		$actions = [
-			'custom' => '<a href="/admin.php?page=custom&edit=' . $item['id'] . '">Custom</a>',
-			'show'   => '<a href="' . Funcs::route('AdminPages', 'wpsp_lite.roles.show', ['role' => $item['id']], true) . '">Show</a>',
-			'edit'   => '<a href="' . Funcs::route('AdminPages', 'wpsp_lite.roles.edit', ['id' => $item['id']], true) . '">Edit</a>',
-			'delete' => '<a href="' . Funcs::route('AdminPages', 'wpsp_lite.roles.delete', ['id' => $item['id']], true) . '">Delete</a>',
-		];
+	/** Tên các mục được chọn (ID của bảng này là tên, không phải số). */
+	private function selectedNames(): array {
+		$items = $this->request->query('items');
+		return array_unique(array_filter(is_array($items) ? $items : [], 'is_string'));
+	}
 
-		return sprintf('%1$s %2$s', esc_html($item['name']), $this->row_actions($actions));
+	public function column_name($item) {
+		$actions = [];
+		if ($item['custom']) {
+			$actions['delete'] = '<a href="' . esc_url($this->rowActionUrl('delete', $item['id'])) . '" onclick="return confirm(\'Delete?\')">Delete</a>';
+		}
+
+		return esc_html($item['name']) . ' ' . $this->row_actions($actions);
 	}
 
 
@@ -327,40 +290,16 @@ class Roles extends BaseListTable {
 	 * Truy vấn database và trả về danh sách dữ liệu cho bảng.
 	 */
 	public function get_data() {
-		try {
-			$model = RoleModel::query();
+		[$items, $this->total_items] = $this->paginateRows(Funcs::roles()->roles(), [
+			'search'         => $this->search,
+			'search_columns' => ['name', 'display_name'],
+			'orderby'        => $this->orderby,
+			'order'          => $this->order,
+			'paged'          => $this->paged,
+			'per_page'       => $this->itemsPerPage,
+		]);
 
-			/**
-			 * Cache tổng số lượng bản ghi trong 300s\
-			 * Dùng để tối ưu phân trang (pagination)
-			 */
-			$this->total_items = $model->count();
-
-			$take = $this->itemsPerPage;          // Số item mỗi trang
-			$skip = ($this->paged - 1) * $take;   // Offset trong SQL
-
-			return $model->orderBy($this->orderby, $this->order)->skip($skip)->take($take)->get()->toArray();
-		}
-		catch (\Throwable $e) {
-			global $wp_roles;
-			$roles = $wp_roles->get_names();
-			$roles = array_keys($roles);
-			$roles = array_map(function($label, $key) {
-				return [
-					'id'         => $key + 1,
-					'_id'        => $key + 1,
-					'name'       => $label,
-					'guard_name' => null,
-				];
-			}, $roles, array_keys($roles));
-
-			$this->total_items = count($roles);
-
-			$take = $this->itemsPerPage;
-			$skip = ($this->paged - 1) * $take;
-
-			return array_slice($roles, $skip, $take);
-		}
+		return $items;
 	}
 
 

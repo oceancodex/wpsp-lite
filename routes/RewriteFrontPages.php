@@ -32,9 +32,9 @@ class RewriteFrontPages {
 			Route::get('reset-password/{token}', [wpsp_lite_auth::class, 'resetPassword'])->name('reset_password');
 		});
 		Route::name('wpsp_lite_verification.')->prefix('wpsp-lite-verification')->group(function() {
-			Route::get('/email/resend', [wpsp_lite_auth::class, 'resend'])->name('resend');
+			Route::get('/email/resend', [wpsp_lite_auth::class, 'resend'])->middleware('throttle:5,10,wpsp-lite-verify-email')->name('resend');
 			Route::get('/email/notice', [wpsp_lite_auth::class, 'notice'])->name('notice');
-			Route::get('/email/verify/{id}/{hash}', [wpsp_lite_auth::class, 'verify'])->middleware(AuthenticationMiddleware::class)->name('verify');
+			Route::get('/email/verify/{id}/{hash}', [wpsp_lite_auth::class, 'verify'])->name('verify');
 		});
 		Route::name('wpsp_lite.')->group(function() {
 			Route::get('wpsp-lite\/(?P<endpoint>[^\/]+)$', [wpsp_lite::class, 'index'])/*->middleware(AuthenticationMiddleware::class, EnsureEmailIsVerified::class)*/->name('index');

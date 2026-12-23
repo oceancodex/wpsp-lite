@@ -91,7 +91,7 @@ class AdminPages {
 			});
 			Route::name('permissions.')->group(function() {
 				Route::get('wpsp_lite&tab=permissions', [wpsp_lite_tab_permissions::class, 'index'])->name('index');
-//				Route::post('wpsp_lite&tab=permissions', [wpsp_lite_tab_permissions::class, 'update'])->name('update');
+				Route::post('wpsp_lite&tab=permissions', [wpsp_lite_tab_permissions::class, 'update'])->name('update');
 			});
 			Route::name('users.')->group(function() {
 				Route::get('wpsp_lite&tab=users', [wpsp_lite_tab_users::class, 'index'])->name('list');
@@ -103,9 +103,8 @@ class AdminPages {
 //				Route::get('wpsp_lite&show=(?P<user>\d+)(?P<n>&?)(?P<queries>.*)', [wpsp_lite_tab_users::class, 'show'])->name('show');
 				Route::get('wpsp_lite&tab=users&doaction=show&user={user?}(?P<n>&?)(?P<queries>.*)', [wpsp_lite_tab_users::class, 'show'])->name('show');
 //				Route::get('wpsp_lite&tab=users&doaction=show&user_id=(?P<user_id>\d+)(?P<n>&?)(?P<queries>.*)', [wpsp_lite_tab_users::class, 'show'])->name('show');
-				Route::get('wpsp_lite&tab=users&doaction=edit&id=(?P<id>\d+)', [wpsp_lite_tab_users::class, 'edit'])->middleware(AdministratorCapability::class)->name('edit');
-				Route::post('wpsp_lite&tab=users&doaction=edit&id=(?P<id>\d+)', [wpsp_lite_tab_users::class, 'update'])->middleware(AdministratorCapability::class)->name('update');
-				Route::get('wpsp_lite&tab=users&doaction=delete&id=(?P<id>\d+)', [wpsp_lite_tab_users::class, 'delete'])->middleware(AdministratorCapability::class)->name('delete');
+				Route::get('wpsp_lite&tab=users&doaction=edit&user=(?P<user>\d+)', [wpsp_lite_tab_users::class, 'edit'])->middleware(AdministratorCapability::class)->name('edit');
+				Route::post('wpsp_lite&tab=users&doaction=edit&user=(?P<user>\d+)', [wpsp_lite_tab_users::class, 'update'])->middleware(AdministratorCapability::class)->name('update');
 			});
 			Route::get('wpsp_lite&tab=activity_log', [wpsp_lite_tab_activity_log::class, 'index'])->name('activity_log');
 //			Route::get('wpsp&tab=activity_log', [wpsp_lite_tab_activity_log::class, 'index'])->can('administrator')->name('activity_log');

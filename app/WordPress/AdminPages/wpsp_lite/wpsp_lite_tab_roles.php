@@ -4,7 +4,7 @@ namespace WPSPLITE\App\WordPress\AdminPages\wpsp_lite;
 
 use WPSPCORELITE\App\Http\Request;
 use WPSPCORELITE\App\WordPress\AdminPages\BaseAdminPage;
-use WPSPLITE\App\Widen\Support\Facades\View;
+use WPSPLITE\App\Models\ActivityLogModel;
 use WPSPLITE\App\Widen\Support\Facades\WPRoles;
 use WPSPLITE\App\Widen\Traits\InstancesTrait;
 use WPSPLITE\Funcs;
@@ -193,26 +193,20 @@ class wpsp_lite_tab_roles extends BaseAdminPage {
 	public function edit(Request $request, $id) {}
 
 	public function update(Request $request) {
-		$this->verifyAdminAction('wpsp_lite_create_role');
+		$this->verifyAdminAction('wpsp_lite_create_role', 'manage_options');
+
+		$data = $request->validate(['name' => 'required|string', 'display_name' => 'required|string|max:100']);
+		$url  = Funcs::route('AdminPages', 'wpsp_lite.roles.index', true);
+
 		try {
-			$name = $this->request->get('name');
-			if (!$name) throw new \Exception('Name is required. Please try again.');
-			$guardName = $this->request->get('guard_name');
-			if (!$guardName) throw new \Exception('Guard name is required. Please try again.');
-			$role      = \Spatie\Permission\Models\Role::query()->create([
-				'name'       => $name,
-				'guard_name' => $guardName,
-			]);
-			if ($role) {
-				Funcs::notice(Funcs::trans('Create successfully', null, true), 'success');
-			}
-			else {
-				Funcs::notice(Funcs::trans('Create failed', null, true), 'error');
-			}
+			Funcs::roles()->createRole($data['name'], sanitize_text_field($data['display_name']));
 		}
-		catch (\Throwable $e) {
-			Funcs::notice($e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine() . ' => File: ' . __FILE__, 'error');
+		catch (\InvalidArgumentException $e) {
+			$this->redirectWith($url, ['action' => 'create', 'error' => $e->getMessage()]);
 		}
+
+		ActivityLogModel::record('roles', 'Thêm vai trò: ' . $data['name']);
+		$this->redirectWith($url, ['saved' => 'true']);
 	}
 
 	public function destroy(Request $request) {}

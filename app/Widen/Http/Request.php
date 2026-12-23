@@ -8,10 +8,7 @@
 
 namespace WPSPLITE\App\Widen\Http;
 
-use WPSPLITE\App\Widen\Traits\InstancesTrait;
-
-class Request extends \WPSPCORELITE\App\Http\Request {
-
-	use InstancesTrait;
-
-}
+/**
+ * Không dùng InstancesTrait: Request đã có sẵn method instance() (không static), trùng tên sẽ gây lỗi fatal.
+ */
+class Request extends \WPSPCORELITE\App\Http\Request {}

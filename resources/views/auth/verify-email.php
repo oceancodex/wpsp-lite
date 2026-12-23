@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="stylesheet" href="<?php echo esc_url(wpsp_lite_asset('auth/main.css')); ?>" />
-    <title>Sign in</title>
+    <title>Email verification</title>
 </head>
 
 <body>
@@ -14,7 +14,13 @@
         Email verification
     </div>
 
-    <?php if (isset($resend) && $resend): ?>
+    <?php echo $this->include('auth.message'); ?>
+
+    <?php if (!empty($verified)): ?>
+        <div class="form">
+            Địa chỉ email của bạn đã được xác thực. <a href="<?php echo esc_url(home_url('/')); ?>">Về trang chủ</a>.
+        </div>
+    <?php elseif (isset($resend) && $resend): ?>
         <div class="form" style="background: #fffed3;">
             Một email chứa liên kết xác thực đã được gửi lại đến địa chỉ email của bạn! Vui lòng kiểm tra email và kích hoạt tài khoản.
         </div>
@@ -24,9 +30,11 @@
         </div>
     <?php endif; ?>
 
+    <?php if (empty($verified)): ?>
     <div class="login-callout">
         Chưa nhận được email? <a href="<?php echo esc_url(wpsp_lite_route('RewriteFrontPages', 'wpsp_lite_verification.resend', true)); ?>">Gửi lại</a>.
     </div>
+    <?php endif; ?>
 
     <div class="footer">
         <ul>

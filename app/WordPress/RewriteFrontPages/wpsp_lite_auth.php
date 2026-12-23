@@ -2,7 +2,6 @@
 
 namespace WPSPLITE\App\WordPress\RewriteFrontPages;
 
-use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use WPSPCORELITE\App\Http\Request;
 use WPSPCORELITE\App\WordPress\RewriteFrontPages\BaseRewriteFrontPage;
 use WPSPLITE\App\Widen\Traits\InstancesTrait;
@@ -49,31 +48,49 @@ class wpsp_lite_auth extends BaseRewriteFrontPage {
 	}
 
 	public function resend(Request $request) {
-		try {
-			if ($request->user()) {
-				$request->user()?->notify(new UsersVerifyEmailNotification());
-				wp_redirect(Funcs::route('RewriteFrontPages', 'verification.notice', ['resend' => true], true));
-			}
-			else {
-				wp_redirect(Funcs::route('RewriteFrontPages', 'auth.login', true));
-			}
+		$user = $request->user();
+
+		if (!$user) {
+			wp_safe_redirect(Funcs::route('RewriteFrontPages', 'wpsp_lite_auth.login', true));
+			exit;
 		}
-		catch (\Exception $e) {
-			echo $e->getMessage();
+
+		$verification = Funcs::emailVerification();
+		$notice       = Funcs::route('RewriteFrontPages', 'wpsp_lite_verification.notice', true);
+
+		if ($verification->isVerified($user)) {
+			wp_safe_redirect($notice);
+			exit;
 		}
+
+		$sent = $verification->send($user);
+		wp_safe_redirect(add_query_arg($sent ? ['resend' => 1] : ['auth' => 'verify-send-failed'], $notice));
 		exit;
 	}
 
 	public function notice(Request $request) {
 		@http_response_code(200);
-		$resend = $request->get('resend') ?? false;
-		echo Funcs::view('auth.verify-email', compact('resend'));
+		echo Funcs::view('auth.verify-email', [
+			'resend'   => $request->boolean('resend'),
+			'verified' => Funcs::emailVerification()->isVerified($request->user()),
+		]);
 		exit;
 	}
 
-	public function verify(EmailVerificationRequest $request) {
-		$request->fulfill();
-		wp_redirect('/wp-admin');
+	/**
+	 * Liên kết trong email có chữ ký và hạn dùng, nên không bắt buộc phải đăng nhập (mở email trên thiết bị khác vẫn được).
+	 */
+	public function verify(Request $request, $id, $hash) {
+		$user     = get_userdata(absint($id));
+		$verified = $user && Funcs::emailVerification()->verify($user, (string)$hash, $request->integer('expires'));
+
+		if (!$verified) {
+			wp_safe_redirect(add_query_arg('auth', 'verify-failed', Funcs::route('RewriteFrontPages', 'wpsp_lite_verification.notice', true)));
+			exit;
+		}
+
+		@http_response_code(200);
+		echo Funcs::view('auth.verify-email', ['verified' => true]);
 		exit;
 	}
 
@@ -83,11 +100,14 @@ class wpsp_lite_auth extends BaseRewriteFrontPage {
 	}
 
 	public function resetPassword(Request $request, $token = null) {
-		$token = $request->route('token');
-		$token = explode('?email=', (string)$token)[0];
+		// Không để trình duyệt gửi URL chứa token sang website khác qua header Referer.
+		header('Referrer-Policy: no-referrer');
+
+		$email = $request->query('email');
+
 		echo Funcs::view('auth.reset-password', [
-			'email' => $request->get('email') ?? '',
-			'token' => $token ?? '',
+			'email' => is_string($email) ? $email : '',
+			'token' => (string)$token,
 		]);
 		exit;
 	}

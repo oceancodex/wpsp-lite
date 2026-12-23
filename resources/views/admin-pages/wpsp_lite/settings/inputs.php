@@ -103,7 +103,7 @@ $noImageUrl = wpsp_lite_asset('widen/media/images/no-image.jpg');
 		<!-- Input Test -->
 		<div class="input-group mt-3">
 			<label for="test">
-				Test (required, min: 10):
+				Test (không bắt buộc, tối thiểu 10 ký tự):
 				<input type="text" id="test" name="test" class="w-100 mt-1"
 					   value="<?php echo htmlspecialchars(wpsp_get_value('test', $test ?? ''), ENT_QUOTES, 'UTF-8'); ?>"/>
 			</label>

@@ -2,11 +2,10 @@
 
 namespace WPSPLITE\App\WordPress\AdminPages\wpsp_lite;
 
-use Illuminate\Support\Facades\Hash;
 use WPSPCORELITE\App\Auth\Access\AuthorizesRequests;
 use WPSPCORELITE\App\Http\Request;
 use WPSPCORELITE\App\WordPress\AdminPages\BaseAdminPage;
-use WPSPLITE\App\Http\Requests\UsersUpdateRequest;
+use WPSPLITE\App\Models\ActivityLogModel;
 use WPSPLITE\App\Models\UsersModel;
 use WPSPLITE\App\Widen\Traits\InstancesTrait;
 use WPSPLITE\Funcs;
@@ -206,8 +205,9 @@ class wpsp_lite_tab_users extends BaseAdminPage {
 		 * Bằng cách kiểm tra params trong URL.
 		 */
 		$isListPage = !Funcs::hasQueryParams($this->request->getQueryString(), [
-			['action' => 'show'],
-			['action' => 'create'],
+			['doaction' => 'show'],
+			['doaction' => 'create'],
+			['doaction' => 'edit'],
 		]);
 
 		if ($isListPage) {
@@ -236,141 +236,75 @@ class wpsp_lite_tab_users extends BaseAdminPage {
 	public function create(Request $request) {}
 
 	public function store(Request $request) {
-		$action = $this->request->get('doaction');
-		if ($action == 'create') {
-			$this->verifyAdminAction('wpsp_lite_create_user', 'create_users');
+		$this->verifyAdminAction('wpsp_lite_create_user', 'create_users');
 
-			$name     = $this->request->get('name');
-			$email    = $this->request->get('email');
-			$password = $this->request->get('password');
-			$password = Hash::make($password);
-			$user = UsersModel::query()->create([
-				'name'     => $name,
-				'email'    => $email,
-				'password' => $password,
-			]);
-			wp_redirect(Funcs::route('AdminPages', 'wpsp_lite.users.list', ['saved' => 'true'], true));
+		$data = $request->validate([
+			'name'     => ['required', 'string', 'max:60', 'unique:users,user_login', function($attribute, $value, $fail) {
+				if (!validate_username($value)) {
+					$fail('Tên chứa ký tự không hợp lệ.');
+				}
+			}],
+			'email'    => 'required|email|max:100|unique:users,user_email',
+			'password' => 'required|string|min:8',
+		]);
+
+		$url = Funcs::route('AdminPages', 'wpsp_lite.users.list', true);
+
+		try {
+			$user = UsersModel::create(['login' => $data['name']] + $data);
 		}
+		catch (\RuntimeException $e) {
+			$this->redirectWith($url, ['error' => $e->getMessage()]);
+		}
+
+		ActivityLogModel::record('users', 'Thêm user: ' . $user->login);
+		$this->redirectWith($url, ['saved' => 'true']);
 	}
 
-	public function show(Request $request, \WP_User|UsersModel|int|null $user) {
-		try {
-		    if (!$request->user()->can('view', $user)) { // Sử dụng Gate/Policies
-//			if (!$request->user()?->hasRole('super_admin')) {
-				Funcs::notice(Funcs::trans('You do not have permission to view this user!', null, true), 'error');
-//			    wp_die('You do not have permission to view this user!');
-				return; // Không đưa dữ liệu user ra view khi không có quyền.
-			}
-		}
-		catch (\Throwable $e) {
-			Funcs::notice($e->getMessage() . ' in: ' . __FILE__ . ':' . __LINE__, 'error');
+	/**
+	 * Quyền xem do UsersModelPolicy::view() kiểm tra trước khi vào đây, xem authorizeResource() ở trên.
+	 */
+	public function show(Request $request, ?UsersModel $user) {
+		if (!$user) {
+			Funcs::notice(Funcs::trans('User not found.', null, true), 'error');
 			return;
 		}
 
-		$user = get_user_by('id', $user);
-
-		$action = $this->request->get('doaction');
-		if ($action == 'show') {
-//			try {
-				// Select user and test ModelNotFoundException.
-//			    $selectedUser = UsersModel::query()->findOrFail($user_id);
-				Funcs::viewInject('admin-pages.wpsp_lite.users', [
-					'selected_user' => $user,
-				]);
-//			}
-//			catch (\Throwable $e) {
-//			}
-		}
+		Funcs::viewInject('admin-pages.wpsp_lite.users', ['selected_user' => $user->wpUser()]);
 	}
 
-	public function edit(Request $request, UsersModel|int|null $user) {
-		try {
-			if (!$request->user()->can('update', $user)) { // Sử dụng Gate/Policies
-//			if (!$request->user()?->hasRole('super_admin')) {
-				Funcs::notice(Funcs::trans('You do not have permission to edit this user!', null, true), 'error');
-//				wp_die('You do not have permission to edit this user!');
-			}
-		}
-		catch (\Throwable $e) {
-			Funcs::notice($e->getMessage() . ' in: ' . __FILE__, 'error');
+	public function edit(Request $request, ?UsersModel $user) {
+		if (!$user || !current_user_can('edit_user', $user->id)) {
+			Funcs::notice(Funcs::trans('You do not have permission to edit this user!', null, true), 'error');
+			return;
 		}
 
-		$action = $this->request->get('doaction');
-		if ($action == 'edit' && $user) {
-			// Select user and test ModelNotFoundException.
-			$selectedUser = UsersModel::query()->findOrFail($user);
-			wpsp_lite_view_inject('admin-pages.wpsp_lite.users', function($view) use ($selectedUser) {
-				$view->with('selected_user', $selectedUser);
-			});
-		}
+		Funcs::viewInject('admin-pages.wpsp_lite.users', ['selected_user' => $user->wpUser()]);
 	}
 
-	public function update(Request $request, $id) {
+	public function update(Request $request, UsersModel $user) {
 		$this->verifyAdminAction('wpsp_lite_update_user', 'edit_users');
 
-//		try {
-//			if (!$request->user()?->hasRole('super_admin')) {
-//				wp_die('You do not have permission to update this user!');
-//			}
-//		}
-//		catch (\Throwable $e) {
-//			Funcs::notice($e->getMessage() . ' in: ' . __FILE__, 'error');
-//		}
+		if (!current_user_can('edit_user', $user->id)) {
+			wp_die('You do not have permission to edit this user!', '', ['response' => 403, 'back_link' => true]);
+		}
 
-//		try {
-			$name  = $this->request->get('name');
-			$email = $this->request->get('email');
+		$data = $request->validate([
+			'name'  => 'required|string|max:250',
+			'email' => 'required|email|max:100|unique:users,user_email,' . $user->id . ',ID',
+		]);
 
-//			if (!$name || !$email) throw new \Exception('Username, Email and Password is required. Please try again.');
+		$url = Funcs::route('AdminPages', 'wpsp_lite.users.edit', ['user' => $user->id], true);
 
-			/**
-			 * Validate dữ liệu bằng cách:
-			 * 1. Khởi tạo form request.
-			 * 2. Truyền thêm thuộc tính.
-			 * 3. Validate dữ liệu.
-			 *
-			 * => Nếu không hợp lệ sẽ redirect()->back()->withErrors($validator)->withInput()
-			 */
-//			$formRequest = UsersUpdateRequest::createFrom($request);
-//			$formRequest->input_user_id = $id;
-//			$formRequest->setContainer(Funcs::app());
-//			$formRequest->validateResolved();
+		try {
+			$user->update(['name' => sanitize_text_field($data['name']), 'email' => $data['email']]);
+		}
+		catch (\RuntimeException $e) {
+			$this->redirectWith($url, ['error' => $e->getMessage()]);
+		}
 
-			$user = UsersModel::query()->find($id);
-
-			$updated = $user->update([
-				'name'  => $name,
-				'email' => $email,
-			]);
-
-
-			/**
-			 * Sử dụng response() hay redirect() thì cần phải có ->send() và exit;
-			 */
-			if ($updated) {
-//				Funcs::notice(Funcs::trans('Updated successfully', null, true), 'success');
-//				Event::dispatch(new UsersUpdatedEvent($cacheUser));
-				response()->redirectTo(Funcs::route('AdminPages', 'wpsp_lite.users.edit', [
-					'id'      => $id,
-					'updated' => true,
-				], true))->withInput()->send();
-//				redirect()->back()->withInput()->with(['success' => true])->send();
-			}
-			else {
-//				Funcs::notice(Funcs::trans('Update failed', null, true), 'error');
-				response()->redirectTo(Funcs::route('AdminPages', 'wpsp_lite.users.edit', [
-					'id'    => $id,
-					'error' => 'Update failed',
-				], true))->withInput()->send();
-//				redirect()->back()->withInput()->with(['success' => '123'])->send();
-			}
-
-			exit;
-//		}
-//		catch (\Throwable $e) {
-////			Funcs::notice($e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine() . ' => File: ' . __FILE__, 'error');
-//			Funcs::notice($e->getMessage(), 'error');
-//		}
+		ActivityLogModel::record('users', 'Cập nhật user: ' . $user->login);
+		$this->redirectWith($url, ['updated' => 'true']);
 	}
 
 	public function destroy(Request $request, $userId) {}
@@ -378,45 +312,45 @@ class wpsp_lite_tab_users extends BaseAdminPage {
 	public function forceDestroy(Request $request, $userId) {}
 
 	public function bulkUpdate(Request $request) {
-		$items = $this->request->query('items');
-		$bulkEdit = $this->request->query('bulk_edit');
+		// Route này chạy cho mọi URL tab=users, kể cả khi bấm thao tác "Delete" → chỉ xử lý đúng thao tác "bulk_edit".
+		$isBulkEdit = in_array('bulk_edit', [$request->query('action'), $request->query('action2')], true);
+		$items      = $request->query('items');
+		$bulkEdit   = $request->query('bulk_edit');
 
-		if ($items && $bulkEdit) {
-			// Route này chạy ở "init" cho mọi URL tab=users → phải tự kiểm tra quyền + nonce của form bulk edit.
-			$this->verifyAdminAction('wpsp_lite_bulk_edit_users', 'manage_options', '_wpsp_lite_bulk_nonce');
+		if (!$isBulkEdit || !is_array($items) || !is_array($bulkEdit)) {
+			return;
+		}
 
-			// Chỉ cho phép cập nhật các cột có trong form bulk edit (không cho ghi password, api_token...).
-			$allowedColumns = ['name', 'email'];
-			$bulkEdit = is_array($bulkEdit) ? array_intersect_key($bulkEdit, array_flip($allowedColumns)) : [];
-			$bulkEdit = array_filter($bulkEdit, function ($value) {
-				return is_scalar($value) && $value !== '';
-			});
-			$items = array_values(array_filter(array_map('intval', (array)$items)));
+		$this->verifyAdminAction('wpsp_lite_bulk_edit_users', 'edit_users', '_wpsp_lite_bulk_nonce');
 
-			if (empty($bulkEdit) || empty($items)) {
-				return;
+		// Chỉ cho phép cập nhật các cột có trong form bulk edit (không cho ghi password, role...), bỏ qua ô để trống.
+		$values = array_intersect_key($bulkEdit, array_flip(['name', 'email']));
+		$values = array_map('sanitize_text_field', array_filter($values, fn($value) => is_string($value) && trim($value) !== ''));
+		$url    = Funcs::route('AdminPages', 'wpsp_lite.users.list', true);
+
+		if (!$values) {
+			$this->redirectWith($url, ['error' => 'Chưa nhập giá trị cần cập nhật.']);
+		}
+
+		$errors = [];
+		foreach (array_unique(array_filter(array_map('absint', $items))) as $id) {
+			$user = UsersModel::find($id);
+
+			if (!$user || !current_user_can('edit_user', $id)) {
+				$errors[] = 'Bạn không thể sửa user #' . $id . '.';
+				continue;
 			}
 
-//			try {
-//				$updated = UsersModel::query()
-//					->whereIn('id', $items)
-//					->update($bulkEdit);
-//				$message = 'Updated successfully';
-//			} catch (\Exception $e) {
-//				$updated = false;
-//				$message = $e->getMessage();
-//			}
-
-			$updated = true;
-			$message = 'Updated successfully';
-
-			if (!$updated) {
-				Funcs::notice(Funcs::trans($message, null, true), 'error');
+			try {
+				$user->update($values);
+				ActivityLogModel::record('users', 'Cập nhật user: ' . $user->login);
 			}
-			else {
-				Funcs::notice(Funcs::trans($message, null, true), 'success');
+			catch (\RuntimeException $e) {
+				$errors[] = '#' . $id . ': ' . $e->getMessage();
 			}
 		}
+
+		$this->redirectWith($url, $errors ? ['error' => implode(' ', $errors)] : ['updated' => 'true']);
 	}
 
 	/*

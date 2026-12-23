@@ -2,6 +2,7 @@
 
 namespace WPSPLITE\App\WordPress\ListTables;
 
+use WPSPLITE\App\Models\SettingsModel;
 use WPSPLITE\App\Services\TestService;
 use WPSPLITE\App\Widen\Traits\InstancesTrait;
 use WPSPLITE\Funcs;
@@ -37,7 +38,7 @@ class Settings extends BaseListTable {
 	 * Đặt là false để custom enqueue JS cho bulk edit.\
 	 * Mặc định "true" sẽ enqueue bulk-edit.js vào Custom List Table.
 	 */
-	public $bulkEditAssets = true;
+	public $bulkEditAssets = false;
 
 	/**
 	 * Request parameters.\
@@ -175,8 +176,7 @@ class Settings extends BaseListTable {
 	 */
 	public function get_bulk_actions() {
 		return [
-			'bulk_edit' => 'Bulk Edit',
-			'delete'    => 'Delete',
+			'delete' => 'Delete',
 		];
 	}
 
@@ -184,39 +184,12 @@ class Settings extends BaseListTable {
 	 * Xử lý bulk action khi user bấm Apply.
 	 */
 	public function process_bulk_action() {
-		// Nếu không có action, không thực thi.
-		if (!$this->current_action()) {
-			return;
+		$action = $this->verifiedBulkAction('manage_options');
+
+		if ($action === 'delete') {
+			SettingsModel::query()->whereIn('id', $this->selectedItems())->delete();
+			$this->redirectBulkActions(['items'], ['deleted' => 'true']);
 		}
-
-		// Kiểm tra nonce bảo mật
-		if (!empty($_REQUEST['_wpnonce']) && $nonce = $_REQUEST['_wpnonce']) {
-
-			if (!wp_verify_nonce($nonce, 'bulk-' . $this->_args['plural'])) {
-				wp_die('Sorry, you are not allowed to access this page.');
-			}
-
-			// Bulk delete
-			if ('delete' === $this->current_action()) {
-				$items = $this->request->query('items');
-				if (!empty($items)) {
-					SettingsModel::query()->whereIn('id', $items)->delete();
-				}
-
-				// Notice hiển thị trên admin
-				Funcs::notice(Funcs::trans('Deleted successfully'), 'success');
-			}
-		}
-
-		// Chuyển hướng, loại bỏ các params thừa.
-		$this->redirectBulkActions(['items'], ['saved' => true]);
-	}
-
-	/**
-	 * Bulk edit form.
-	 */
-	public function bulk_edit_form() {
-		echo Funcs::view('admin-pages.wpsp_lite.users.bulk-edit')->with(['testService' => $this->testService]);
 	}
 
 
@@ -302,15 +275,13 @@ class Settings extends BaseListTable {
 	/**
 	 * Ví dụ mẫu về column có row actions (view/edit/delete)
 	 */
-	public function column_name($item) {
-		$actions = [
-			'custom' => '<a href="/admin.php?page=custom&edit=' . $item['id'] . '">Custom</a>',
-			'show'   => '<a href="' . Funcs::route('AdminPages', 'wpsp_lite.settings.show', ['setting' => $item['id']], true) . '">Show</a>',
-			'edit'   => '<a href="' . Funcs::route('AdminPages', 'wpsp_lite.settings.edit', ['id' => $item['id']], true) . '">Edit</a>',
-			'delete' => '<a href="' . Funcs::route('AdminPages', 'wpsp_lite.settings.delete', ['id' => $item['id']], true) . '">Delete</a>',
-		];
+	public function column_label($item) {
+		$actions = [];
+		if (true) {
+			$actions['delete'] = '<a href="' . esc_url($this->rowActionUrl('delete', $item['id'])) . '" onclick="return confirm(\'Delete?\')">Delete</a>';
+		}
 
-		return sprintf('%1$s %2$s', esc_html($item['name']), $this->row_actions($actions));
+		return esc_html($item['label']) . ' ' . $this->row_actions($actions);
 	}
 
 
@@ -321,62 +292,16 @@ class Settings extends BaseListTable {
 	 * Truy vấn database và trả về danh sách dữ liệu cho bảng.
 	 */
 	public function get_data() {
-//		try {
-//			$model = SettingsModel::query();
-//			$data  = SettingsModel::hierarchyPaginate(
-//				$this->itemsPerPage,
-//				$this->paged,
-//				'parent_setting_id',
-//				'value',
-//				$this->orderby,
-//				$this->order
-//			);
-//			$items = $data['items'];
+		[$items, $this->total_items] = $this->paginateRows(array_map(fn($setting) => ['label' => is_scalar($setting->value) ? (string)$setting->value : wp_json_encode($setting->value)] + $setting->toArray(), SettingsModel::all()), [
+			'search'         => $this->search,
+			'search_columns' => ['key', 'label'],
+			'orderby'        => $this->orderby,
+			'order'          => $this->order,
+			'paged'          => $this->paged,
+			'per_page'       => $this->itemsPerPage,
+		]);
 
-			/**
-			 * Cache tổng số lượng bản ghi trong 300s\
-			 * Dùng để tối ưu phân trang (pagination)
-			 */
-//			$this->total_items = Cache::remember('settings.total', 300, function() use ($model) {
-//				return $model->count();
-//			});
-//			$this->total_items = $data['total'] ?? 0;
-
-//			$take = $this->itemsPerPage;          // số item mỗi trang
-//			$skip = ($this->paged - 1) * $take;   // offset trong SQL
-
-			/**
-			 * Tạo key riêng cho mỗi trang và mỗi trạng thái order.
-			 */
-//			$pageKey = "settings.page.{$this->paged}.{$this->itemsPerPage}.{$this->orderby}.{$this->order}";
-
-			/**
-			 * Cache dữ liệu cho mỗi trang.\
-			 * Dùng để tối ưu phân trang (pagination)
-			 */
-//			$data = Cache::remember($pageKey, 180, function() use ($skip, $take, $model) {
-//				/**
-//				 * Query thực tế: ORDER + LIMIT + OFFSET
-//				 */
-//				return $model->orderBy($this->orderby, $this->order)
-//					->skip($skip)
-//					->take($take)
-//					->get()
-//					->toArray();
-//			});
-
-//			return $items;
-//		}
-//		catch (\Throwable $e) {
-			/**
-			 * Nếu lỗi database, trả về dummy data tránh crash admin page
-			 */
-			return [
-				['id' => 1, '_id' => 1, 'key' => 'Key 1', 'value' => 'Value 1', 'label' => 'Value 1'],
-				['id' => 2, '_id' => 2, 'key' => 'Key 2', 'value' => 'Value 2', 'label' => 'Value 2'],
-				['id' => 3, '_id' => 3, 'key' => 'Key 3', 'value' => 'Value 3', 'label' => 'Value 3'],
-			];
-//		}
+		return $items;
 	}
 
 

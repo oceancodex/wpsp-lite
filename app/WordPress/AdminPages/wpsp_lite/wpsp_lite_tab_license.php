@@ -4,8 +4,9 @@ namespace WPSPLITE\App\WordPress\AdminPages\wpsp_lite;
 
 use WPSPCORELITE\App\Http\Request;
 use WPSPCORELITE\App\WordPress\AdminPages\BaseAdminPage;
-use WPSPLITE\App\Events\SettingsUpdatedEvent;
+use WPSPLITE\App\Models\ActivityLogModel;
 use WPSPLITE\App\Models\SettingsModel;
+use WPSPLITE\App\Widen\Support\Facades\Cache;
 use WPSPLITE\App\Widen\Traits\InstancesTrait;
 use WPSPLITE\Funcs;
 
@@ -171,36 +172,17 @@ class wpsp_lite_tab_license extends BaseAdminPage {
 	public function update(Request $request) {
 		$this->verifyAdminAction('wpsp_lite_save_license_key');
 
-		try {
-			$settings = $request->get('settings');
+		$data = $request->validate([
+			'settings.license_key' => 'present|nullable|string|max:100|regex:/^[A-Za-z0-9-]+$/D',
+		], [], ['settings.license_key' => 'license key']);
 
-//		    $existSettings = Cache::getItemValue('settings');
-			$existSettings = SettingsModel::query()->where('key','settings')->first();
-			$existSettings = json_decode($existSettings['value'] ?? '', true);
-			$existSettings = array_merge($existSettings ?? [], $settings ?? []);
+		SettingsModel::saveSettings(['license_key' => trim((string)$data['settings']['license_key'])]);
 
-			// Save settings into cache.
-//			Cache::set('settings', function() use ($existSettings) {
-//				return $existSettings;
-//			});
+		// Kết quả kiểm tra của key cũ không còn đúng.
+		Cache::delete('license_information');
 
-			// Delete license information cache.
-//			Cache::delete('license_information');
-
-			// Save settings into database.
-			$existSettings = SettingsModel::query()->updateOrCreate([
-				'key' => 'settings',
-			], [
-				'value' => json_encode($existSettings),
-			]);
-
-			SettingsUpdatedEvent::dispatch($existSettings);
-
-//			wp_safe_redirect(wp_get_raw_referer() . '&updated=license');
-		}
-		catch (\Throwable $e) {
-			Funcs::notice($e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine() . ' => File: ' . __FILE__, 'error');
-		}
+		ActivityLogModel::record('license', 'Cập nhật license key');
+		$this->redirectWith(Funcs::route('AdminPages', 'wpsp_lite.license.index', true), ['updated' => 'true']);
 	}
 
 	public function destroy(Request $request) {}

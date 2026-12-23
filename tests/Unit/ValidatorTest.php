@@ -1,0 +1,82 @@
+<?php
+
+namespace WPSPLITE\Tests\Unit;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use WPSPCORELITE\App\Validation\Factory;
+use WPSPCORELITE\App\Validation\ValidationException;
+
+class ValidatorTest extends TestCase {
+
+	public static function cases(): array {
+		return [
+			'required thiếu'            => [[], 'required', false],
+			'required chuỗi trắng'      => [['f' => '  '], 'required', false],
+			'required số 0'             => [['f' => '0'], 'required', true],
+			'nullable bỏ qua rule khác' => [['f' => ''], 'nullable|integer', true],
+			'email đúng'                => [['f' => 'a@example.com'], 'email', true],
+			'email sai'                 => [['f' => 'a@'], 'email', false],
+			'min theo độ dài chuỗi'     => [['f' => '12345'], 'min:6', false],
+			'min theo giá trị số'       => [['f' => '12345'], 'integer|min:6', true],
+			'max unicode'               => [['f' => 'tiếng'], 'max:5', true],
+			'between'                   => [['f' => '11'], 'integer|between:1,10', false],
+			'in'                        => [['f' => 'b'], 'in:a,b', true],
+			'in không ép kiểu'          => [['f' => '0'], 'in:a,b', false],
+			'boolean'                   => [['f' => 'yes'], 'boolean', false],
+			'confirmed đúng'            => [['f' => 'x', 'f_confirmation' => 'x'], 'confirmed', true],
+			'confirmed thiếu'           => [['f' => 'x'], 'confirmed', false],
+			'regex có dấu phẩy'         => [['f' => 'aaa'], 'regex:/^a{2,3}$/', true],
+			'mảng thay vì chuỗi'        => [['f' => ['a']], 'string', false],
+			'mảng thay vì email'        => [['f' => ['a@example.com']], 'email', false],
+			'url javascript'            => [['f' => 'javascript://x/%0aalert(1)'], 'url', false],
+			'required_if'               => [['type' => 'a'], 'required_if:type,a', false],
+			'required_if không áp dụng' => [['type' => 'b'], 'required_if:type,a', true],
+			'sometimes không gửi'       => [[], 'sometimes|required', true],
+			'sometimes gửi rỗng'        => [['f' => ''], 'sometimes|required', false],
+		];
+	}
+
+	#[DataProvider('cases')]
+	public function test_rules(array $data, string $rules, bool $passes): void {
+		$this->assertSame($passes, (new Factory())->make($data, ['f' => $rules])->passes());
+	}
+
+	public function test_validate_returns_only_declared_fields(): void {
+		$data = (new Factory())->validate(['name' => 'An', 'role' => 'administrator'], ['name' => 'required']);
+		$this->assertSame(['name' => 'An'], $data);
+	}
+
+	public function test_nested_and_wildcard(): void {
+		$data      = ['items' => [['name' => 'a'], ['name' => '']]];
+		$validator = (new Factory())->make($data, ['items.*.name' => 'required']);
+		$this->assertSame(['items.1.name'], array_keys($validator->errors()));
+	}
+
+	public function test_closure_custom_message_and_extension(): void {
+		$factory = (new Factory())->extend('even', fn($attribute, $value) => $value % 2 === 0, ':attribute phải là số chẵn.');
+
+		$errors = $factory->make(['a' => 3, 'b' => 'x', 'c' => ''], [
+			'a' => 'even',
+			'b' => fn($attribute, $value, $fail) => $fail('Sai rồi'),
+			'c' => 'required',
+		], ['c.required' => 'Hãy nhập c.'])->errors();
+
+		$this->assertSame(['a' => ['a phải là số chẵn.'], 'b' => ['Sai rồi'], 'c' => ['Hãy nhập c.']], $errors);
+	}
+
+	public function test_exception_and_unknown_rule(): void {
+		try {
+			(new Factory())->validate([], ['f' => 'required']);
+			$this->fail();
+		}
+		catch (ValidationException $e) {
+			$this->assertSame(422, $e->status);
+			$this->assertArrayHasKey('f', $e->errors());
+		}
+
+		$this->expectException(\InvalidArgumentException::class);
+		(new Factory())->validate(['f' => 'x'], ['f' => 'khong_ton_tai']);
+	}
+
+}

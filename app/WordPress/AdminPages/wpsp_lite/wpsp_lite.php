@@ -2,6 +2,7 @@
 
 namespace WPSPLITE\App\WordPress\AdminPages\wpsp_lite;
 
+use WPSPLITE\App\Models\SettingsModel;
 use WPSPLITE\App\Services\TestService;
 use WPSPLITE\App\Widen\Support\Facades\App;
 use WPSPLITE\App\Widen\Support\Facades\Artisan;
@@ -72,7 +73,6 @@ class wpsp_lite extends BaseAdminPage {
 	private $currentTab            = null;
 	private $currentPage           = null;
 	private $table                 = null;
-	private $checkDatabase         = null;
 	private $admin_page_meta_boxes = null;
 	private $screen_columns        = null;
 
@@ -219,26 +219,6 @@ class wpsp_lite extends BaseAdminPage {
 //				return $this->menu_slug;
 //			});
 //		}
-
-		/**
-		 * Chuyển hướng đến tab "Database" nếu database version không hợp lệ.
-		 */
-//		try {
-//			if ($this->currentPage == $this->menu_slug) {
-//				// Check database version and maybe redirect.
-//				$this->checkDatabase = Migration::instance()->checkDatabaseVersion();
-//				if (empty($this->checkDatabase['result']) && $this->currentTab !== 'database') {
-//					$url = Funcs::instance()->_buildUrl($this->parent_slug, [
-//						'page' => $this->menu_slug,
-//						'tab'  => 'database',
-//					]);
-//					wp_redirect($url);
-//				}
-//			}
-//		}
-//		catch (\Throwable $e) {
-//			Funcs::notice($e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine(), 'error');
-//		}
 	}
 
 	/*
@@ -337,7 +317,7 @@ class wpsp_lite extends BaseAdminPage {
 //				'wpUser',
 				'current_wp_user',
 			))->with([
-				'checkDatabase'         => $this->checkDatabase,
+				'settings'              => SettingsModel::settings(),
 				'admin_page_meta_boxes' => $this->admin_page_meta_boxes,
 				'screen_columns'        => $this->screen_columns,
 				'table'                 => $this->table,
@@ -412,17 +392,11 @@ class wpsp_lite extends BaseAdminPage {
 			null,
 			Funcs::instance()->_getVersion()
 		);
-		wp_enqueue_script(
-			Funcs::config('app.short_name') . '-database',
-			Funcs::instance()->_getPublicUrl() . '/ts/web/admin-pages/wpsp/Database.min.js',
-			null,
-			Funcs::instance()->_getVersion()
-		);
 	}
 
 	public function localizeScripts() {
 		wp_localize_script(
-			Funcs::config('app.short_name') . '-database',
+			Funcs::config('app.short_name') . '-toastr',
 			Funcs::config('app.short_name') . '_localize',
 			[
 				'ajax_url'   => admin_url('admin-ajax.php'),

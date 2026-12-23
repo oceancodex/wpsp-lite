@@ -4,7 +4,6 @@ namespace WPSPLITE\App\WordPress\AdminPages\wpsp_lite;
 
 use WPSPCORELITE\App\Http\Request;
 use WPSPCORELITE\App\WordPress\AdminPages\BaseAdminPage;
-use WPSPLITE\App\Widen\Support\Facades\Migration;
 use WPSPLITE\App\Widen\Traits\InstancesTrait;
 use WPSPLITE\Funcs;
 
@@ -64,7 +63,6 @@ class wpsp_lite_custom extends BaseAdminPage {
 	private $currentTab            = null;
 	private $currentPage           = null;
 	private $table                 = null;
-	private $checkDatabase         = null;
 
 	/*
 	 *
@@ -168,26 +166,6 @@ class wpsp_lite_custom extends BaseAdminPage {
 //				return $this->menu_slug;
 //			});
 //		}
-
-		/**
-		 * Chuyển hướng đến tab "Database" nếu database version không hợp lệ.
-		 */
-		try {
-			if ($this->currentPage == $this->menu_slug) {
-				// Check database version and maybe redirect.
-				$this->checkDatabase = Migration::instance()->checkDatabaseVersion();
-				if (empty($this->checkDatabase['result']) && $this->currentTab !== 'database') {
-					$url = Funcs::instance()->_buildUrl($this->parent_slug, [
-						'page' => $this->menu_slug,
-						'tab'  => 'database',
-					]);
-					wp_redirect($url);
-				}
-			}
-		}
-		catch (\Throwable $e) {
-			Funcs::notice($e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine(), 'error');
-		}
 	}
 
 	/*

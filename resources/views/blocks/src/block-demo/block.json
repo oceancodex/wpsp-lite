@@ -2,13 +2,13 @@
 	"_docs":           "https://developer.wordpress.org/block-editor/reference-guides/block-api/block-metadata/",
 	"$schema":         "https://schemas.wp.org/trunk/block.json",
 	"apiVersion":      3,
-	"name":            "wpsp/block-demo",
-	"title":           "WPSP Block: block-demo",
-	"description":     "WPSP Block: block-demo - description...",
+	"name":            "wpsp-lite/block-demo",
+	"title":           "WPSP Lite Block: block-demo",
+	"description":     "WPSP Lite Block: block-demo - description...",
 	"version":         "1.0.0",
 	"icon":            "block-default",
 	"category":        "text",
-	"textdomain":      "wpsp",
+	"textdomain":      "wpsp-lite",
 	"keywords":        [],
 	"attributes":      {
 		"title": {
@@ -28,5 +28,5 @@
 	"style":           "file:./style.css",
 	"viewStyle":       "file:./view.css",
 	"editorStyle":     "file:./index.css",
-	"render":          "file:./render.blade.php"
+	"render":          "file:./render.php"
 }

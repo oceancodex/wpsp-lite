@@ -5,7 +5,7 @@ namespace WPSPLITE\App\WordPress\ListTables;
 use WPSPLITE\App\Services\TestService;
 use WPSPLITE\App\Widen\Support\Facades\Cache;
 use WPSPLITE\App\Widen\Traits\InstancesTrait;
-use Spatie\Activitylog\Models\Activity as ActivityModel;
+use WPSPLITE\App\Models\ActivityLogModel;
 use WPSPLITE\Funcs;
 use WPSPCORELITE\App\WordPress\ListTables\BaseListTable;
 
@@ -39,7 +39,7 @@ class ActivityLogListTable extends BaseListTable {
 	 * Đặt là false để custom enqueue JS cho bulk edit.\
 	 * Mặc định "true" sẽ enqueue bulk-edit.js vào Custom List Table.
 	 */
-	public $bulkEditAssets = true;
+	public $bulkEditAssets = false;
 
 	/**
 	 * Request parameters.\
@@ -176,8 +176,7 @@ class ActivityLogListTable extends BaseListTable {
 	 */
 	public function get_bulk_actions() {
 		return [
-			'bulk_edit' => 'Bulk Edit',
-			'delete'    => 'Delete',
+			'delete' => 'Delete',
 		];
 	}
 
@@ -185,57 +184,11 @@ class ActivityLogListTable extends BaseListTable {
 	 * Xử lý bulk action khi user bấm Apply.
 	 */
 	public function process_bulk_action() {
-		// Nếu không có action, không thực thi.
-		if (!$this->current_action()) {
-			return;
-		}
+		$action = $this->verifiedBulkAction('manage_options');
 
-		// Kiểm tra nonce bảo mật
-		if (!empty($_REQUEST['_wpnonce']) && $nonce = $_REQUEST['_wpnonce']) {
-
-			if (!wp_verify_nonce($nonce, 'bulk-' . $this->_args['plural'])) {
-				wp_die('Sorry, you are not allowed to access this page.');
-			}
-
-			// Bulk delete
-			if ('delete' === $this->current_action()) {
-				$items = $this->request->query('items');
-				if (!empty($items)) {
-					ActivityModel::query()->whereIn('id', $items)->delete();
-				}
-
-				// Notice hiển thị trên admin
-				Funcs::notice(Funcs::trans('Deleted successfully'), 'success');
-			}
-		}
-
-		// Chuyển hướng, loại bỏ các params thừa.
-		$this->redirectBulkActions(['items'], ['saved' => true]);
-	}
-
-	/**
-	 * Bulk edit form.
-	 */
-	public function bulk_edit_form() {
-		echo Funcs::view('admin-pages.wpsp_lite.users.bulk-edit')->with(['testService' => $this->testService]);
-	}
-
-
-	/**
-	 * ---
-	 * Extra table nav.
-	 * ---
-	 * Hiển thị filter phía trên bảng (dropdown + button)\
-	 * Sử dụng để mở rộng tính năng filter khác.
-	 */
-	public function extra_tablenav($which) {
-		if ($which == 'top') {
-			echo '<div class="alignleft actions bulkactions">';
-			echo '<select name="c" id="filter-by-sites"><option value="">Select category</option>';
-			echo '<option value="category_1">Category 1</option>';
-			echo '</select>';
-			echo '<input type="submit" class="button" value="Filter"/>';
-			echo '</div>';
+		if ($action === 'delete') {
+			ActivityLogModel::query()->whereIn('id', $this->selectedItems())->delete();
+			$this->redirectBulkActions(['items'], ['deleted' => 'true']);
 		}
 	}
 
@@ -252,6 +205,8 @@ class ActivityLogListTable extends BaseListTable {
 			'id'          => 'ID',
 			'log_name'    => 'Log name',
 			'description' => 'Log description',
+			'user'        => 'User',
+			'time'        => 'Time',
 		];
 	}
 
@@ -304,15 +259,13 @@ class ActivityLogListTable extends BaseListTable {
 	/**
 	 * Ví dụ mẫu về column có row actions (view/edit/delete)
 	 */
-	public function column_name($item) {
-		$actions = [
-			'custom' => '<a href="/admin.php?page=custom&edit=' . $item['id'] . '">Custom</a>',
-			'show'   => '<a href="' . Funcs::route('AdminPages', 'wpsp_lite.activity_log.show', ['activity_log' => $item['id']], true) . '">Show</a>',
-			'edit'   => '<a href="' . Funcs::route('AdminPages', 'wpsp_lite.activity_log.edit', ['id' => $item['id']], true) . '">Edit</a>',
-			'delete' => '<a href="' . Funcs::route('AdminPages', 'wpsp_lite.activity_log.delete', ['id' => $item['id']], true) . '">Delete</a>',
-		];
+	public function column_log_name($item) {
+		$actions = [];
+		if (true) {
+			$actions['delete'] = '<a href="' . esc_url($this->rowActionUrl('delete', $item['id'])) . '" onclick="return confirm(\'Delete?\')">Delete</a>';
+		}
 
-		return sprintf('%1$s %2$s', esc_html($item['name']), $this->row_actions($actions));
+		return esc_html($item['log_name']) . ' ' . $this->row_actions($actions);
 	}
 
 
@@ -323,40 +276,21 @@ class ActivityLogListTable extends BaseListTable {
 	 * Truy vấn database và trả về danh sách dữ liệu cho bảng.
 	 */
 	public function get_data() {
-		try {
-			$model = ActivityModel::query();
+		[$items, $this->total_items] = $this->paginateRows(array_map(function($log) {
+			$row         = $log->toArray();
+			$row['user'] = get_userdata((int)$log->user_id)->display_name ?? '';
+			$row['time'] = get_date_from_gmt($log->created_at, 'd/m/Y H:i:s');
+			return $row;
+		}, ActivityLogModel::all()), [
+			'search'         => $this->search,
+			'search_columns' => ['log_name', 'description', 'user'],
+			'orderby'        => $this->orderby,
+			'order'          => $this->order,
+			'paged'          => $this->paged,
+			'per_page'       => $this->itemsPerPage,
+		]);
 
-			/**
-			 * Cache tổng số lượng bản ghi trong 300s\
-			 * Dùng để tối ưu phân trang (pagination)
-			 */
-			$this->total_items = $model->count();
-
-			$take = $this->itemsPerPage;          // Số item mỗi trang
-			$skip = ($this->paged - 1) * $take;   // Offset trong SQL
-
-			return $model->orderBy($this->orderby, $this->order)->skip($skip)->take($take)->get()->toArray();
-		}
-		catch (\Throwable $e) {
-			$users = get_users([
-				'fields' => ['user_login', 'ID', 'user_email', 'display_name'],
-			]);
-			$users = array_map(function($user) {
-				return [
-					'id'          => $user->ID,
-					'_id'         => $user->ID,
-					'log_name'    => $user->display_name,
-					'description' => $user->user_email,
-				];
-			}, $users);
-
-			$this->total_items = count($users);
-
-			$take = $this->itemsPerPage;
-			$skip = ($this->paged - 1) * $take;
-
-			return array_slice($users, $skip, $take);
-		}
+		return $items;
 	}
 
 

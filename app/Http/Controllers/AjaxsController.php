@@ -2,7 +2,6 @@
 
 namespace WPSPLITE\App\Http\Controllers;
 
-use WPSPLITE\App\Widen\Support\Facades\Migration;
 use WPSPLITE\App\Widen\Support\Facades\RateLimiter;
 use WPSPLITE\App\Widen\Support\Facades\Request;
 use WPSPLITE\App\Widen\Traits\InstancesTrait;
@@ -17,95 +16,12 @@ class AjaxsController extends BaseController {
 	 *
 	 */
 
-	public function handleDatabase() {
-		// Action này có thể xoá / migrate toàn bộ database của plugin → chỉ dành cho quản trị viên.
-		if (!current_user_can('manage_options')) {
-			wp_send_json(Funcs::response(false, null, 'You are not allowed to perform this action.'), 403);
-		}
-
-		$nonce = $this->request->get('nonce');
-		if (!is_string($nonce) || !wp_verify_nonce($nonce, Funcs::config('app.short_name'))) {
-			wp_send_json(Funcs::response(false, null, 'Invalid nonce.'), 403);
-		}
-
-		$type = $this->request->get('type');
-
-		if ($type == 'check_all_database_table_exists' || $type == 'check_all_database_table_exists_seed') {
-			$migationFolderNotEmpty     = Migration::instance()->checkMigrationFolderNotEmpty();
-			$migrateActionWithSeedOrNot = ($type == 'check_all_database_table_exists_seed') ? 'migration_migrate_seed' : 'migration_migrate';
-
-			if ($migationFolderNotEmpty) {
-				wp_send_json(Funcs::response(
-					true,
-					['actions' => ['database_drop', $migrateActionWithSeedOrNot]],
-					'Refreshing database...',
-				));
-			}
-			else {
-				wp_send_json(Funcs::response(
-					true,
-					['actions' => ['database_drop', 'migration_diff', $migrateActionWithSeedOrNot]],
-					'Do not have any migrations. Try refreshing database and migrations...',
-				));
-			}
-		}
-		elseif ($type == 'check_migration_folder_not_empty') {
-			wp_send_json(Funcs::response(
-				true,
-				['actions' => ['database_drop', 'migration_diff', 'migration_migrate']],
-				'Refreshing database and migrations...',
-			));
-		}
-		elseif ($type == 'check_database_version_newest') {
-			wp_send_json(Funcs::response(
-				true,
-				['actions' => ['migration_migrate']],
-				'Updating database...',
-			));
-		}
-		elseif ($type == 'regenerate_database_and_migrations') {
-			wp_send_json(Funcs::response(
-				true,
-				['actions' => ['database_drop', 'migration_delete_all', 'migration_diff', 'migration_migrate']],
-				'Re-generating database and migrations...',
-			));
-		}
-
-		if ($type == 'database_drop') {
-			$result = Migration::instance()->dropAllDatabaseTables([
-				'activity_log', 'roles', 'permissions', 'model_has_permissions', 'model_has_roles', 'role_has_permissions'
-			]);
-			$result['message'] = '<div>' . $result['message'] . '</div>';
-			wp_send_json($result);
-		}
-		elseif ($type == 'migration_diff') {
-			$result            = Migration::instance()->diff();
-			$result['message'] = '<div>' . $result['message'] . '</div>';
-			wp_send_json($result);
-		}
-		elseif ($type == 'migration_migrate') {
-			$result            = Migration::instance()->migrate();
-			$result['message'] = '<div>' . $result['message'] . '</div>';
-			wp_send_json($result);
-		}
-		elseif ($type == 'migration_migrate_seed') {
-			$result            = Migration::instance()->migrate(true);
-			$result['message'] = '<div>' . $result['message'] . '</div>';
-			wp_send_json($result);
-		}
-		elseif ($type == 'migration_delete_all') {
-			$result            = Migration::instance()->deleteAllMigrations();
-			$result['message'] = '<div>' . $result['message'] . '</div>';
-			wp_send_json($result);
-		}
-	}
-
 	public function ajaxDemoGet(Request $request, $path, $fullPath) {
 //		check_ajax_referer(Funcs::config('app.short_name'), 'nonce');
 
 		// Rate limit for 10 requests per 60 seconds based on the user display name or request IP address.
 		try {
-			$key                = 'ajax_demo_get_' . (wp_get_current_user()->display_name ?? $this->request->getClientIp());
+			$key                = 'ajax_demo_get_' . (get_current_user_id() ?: $this->request->getClientIp());
 			$maxAttempts        = 10;
 			$rateLimit          = RateLimiter::attempt($key, $maxAttempts, function() {});
 			$rateLimitRemaining = RateLimiter::remaining($key, $maxAttempts);

@@ -8,7 +8,6 @@ use WPSPLITE\App\Widen\Routes\Apis\Apis as Route;
 use WPSPLITE\App\Http\Controllers\ApisController;
 use WPSPLITE\App\Http\Middleware\ApiTokenAuthentication;
 use WPSPLITE\App\Http\Middleware\AuthenticationMiddleware;
-use WPSPLITE\App\Http\Middleware\SanctumMiddleware;
 use WPSPCORELITE\App\Routes\Apis\ApisRouteTrait;
 
 class Apis {
@@ -28,8 +27,22 @@ class Apis {
 					Route::post('{id}/update', [ApisController::class, 'usersUpdate'])->name('update');
 				});
 			});
+			Route::name('auth.')->prefix('auth')->group(function() {
+				Route::get('nonce', [ApisController::class, 'wpRestNonce'])->name('nonce');
+
+				// Form gửi từ website: bắt buộc có nonce, giới hạn số lần thử theo IP / user.
+				Route::post('login', [ApisController::class, 'login'])->middleware([PreventRequestForgery::class, 'throttle:10,1,wpsp-lite-login'])->name('login');
+				Route::post('register', [ApisController::class, 'register'])->middleware([PreventRequestForgery::class, 'throttle:5,1,wpsp-lite-register'])->name('register');
+				Route::post('forgot-password', [ApisController::class, 'forgotPassword'])->middleware([PreventRequestForgery::class, 'throttle:5,10,wpsp-lite-forgot'])->name('forgot_password');
+				Route::post('reset-password', [ApisController::class, 'resetPassword'])->middleware([PreventRequestForgery::class, 'throttle:10,10,wpsp-lite-reset'])->name('reset_password');
+				Route::post('logout', [ApisController::class, 'logout'])->middleware(PreventRequestForgery::class)->name('logout');
+
+				// Client bên ngoài: lấy token rồi gọi API với header "Authorization: Bearer {token}".
+				Route::post('api-token', [ApisController::class, 'getApiToken'])->middleware('throttle:10,1,wpsp-lite-token')->name('api_token');
+				Route::get('me', [ApisController::class, 'me'])->middleware(['relation' => 'OR', ApiTokenAuthentication::class, AuthenticationMiddleware::class])->name('me');
+			});
 			Route::get('test-rate-limit', [ApisController::class, 'wpsp_lite'])->name('test-rate-limit');
-			Route::middleware(PreventRequestForgeryWithoutOrigin::class)->post('test-rate-limit-token', [ApisController::class, 'wpsp_lite'])->name('test-rate-limit');
+			Route::middleware(PreventRequestForgeryWithoutOrigin::class)->post('test-rate-limit-token', [ApisController::class, 'wpsp_lite'])->name('test-rate-limit-token');
 		});
 	}
 

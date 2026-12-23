@@ -2,6 +2,7 @@
 
 namespace WPSPLITE\App\WordPress\ListTables;
 
+use WPSPLITE\App\Models\ActivityLogModel;
 use WPSPLITE\App\Services\TestService;
 use WPSPLITE\App\Widen\Support\Facades\Cache;
 use WPSPLITE\App\Widen\Traits\InstancesTrait;
@@ -186,32 +187,27 @@ class Users extends BaseListTable {
 	 * Xử lý bulk action khi user bấm Apply.
 	 */
 	public function process_bulk_action() {
-		// Nếu không có action, không thực thi.
-		if (!$this->current_action()) {
-			return;
-		}
+		// "bulk_edit" do wpsp_lite_tab_users::bulkUpdate() xử lý.
+		$action = $this->verifiedBulkAction('delete_users');
 
-		// Kiểm tra nonce bảo mật
-		if (!empty($_REQUEST['_wpnonce']) && $nonce = $_REQUEST['_wpnonce']) {
+		if ($action === 'delete') {
+			$errors = [];
 
-			if (!wp_verify_nonce($nonce, 'bulk-' . $this->_args['plural'])) {
-				wp_die('Sorry, you are not allowed to access this page.');
-			}
-
-			// Bulk delete
-			if ('delete' === $this->current_action()) {
-				$items = $this->request->query('items');
-				if (!empty($items)) {
-					UsersModel::query()->whereIn('id', $items)->delete();
+			foreach ($this->selectedItems() as $id) {
+				if ($id === get_current_user_id() || !current_user_can('delete_user', $id)) {
+					$errors[] = 'Bạn không thể xóa user #' . $id . '.';
+					continue;
 				}
 
-				// Notice hiển thị trên admin
-				Funcs::notice(Funcs::trans('Deleted successfully'), 'success');
+				// Bài viết của user bị xóa được chuyển cho người đang thao tác, không bị xóa theo.
+				$user = UsersModel::find($id);
+				if ($user?->delete(get_current_user_id())) {
+					ActivityLogModel::record('users', 'Xóa user: ' . $user->login);
+				}
 			}
-		}
 
-		// Chuyển hướng, loại bỏ các params thừa.
-		$this->redirectBulkActions(['items'], ['saved' => true]);
+			$this->redirectBulkActions(['items', 'bulk_edit'], $errors ? ['error' => rawurlencode(implode(' ', $errors))] : ['deleted' => 'true']);
+		}
 	}
 
 	/**
@@ -221,25 +217,6 @@ class Users extends BaseListTable {
 //		echo Funcs::view('admin-pages.wpsp_lite.users.bulk-edit')->with(['testService' => $this->testService]);
 		$testService = $this->testService;
 		require Funcs::getResourcesPath('/views/admin-pages/wpsp_lite/users/bulk-edit.php');
-	}
-
-
-	/**
-	 * ---
-	 * Extra table nav.
-	 * ---
-	 * Hiển thị filter phía trên bảng (dropdown + button)\
-	 * Sử dụng để mở rộng tính năng filter khác.
-	 */
-	public function extra_tablenav($which) {
-		if ($which == 'top') {
-			echo '<div class="alignleft actions bulkactions">';
-			echo '<select name="c" id="filter-by-sites"><option value="">Select category</option>';
-			echo '<option value="category_1">Category 1</option>';
-			echo '</select>';
-			echo '<input type="submit" class="button" value="Filter"/>';
-			echo '</div>';
-		}
 	}
 
 
@@ -313,13 +290,15 @@ class Users extends BaseListTable {
 	 */
 	public function column_name($item) {
 		$actions = [
-			'custom' => '<a href="/admin.php?page=custom&edit=' . $item['id'] . '">Custom</a>',
-			'show'   => '<a href="' . Funcs::route('AdminPages', 'wpsp_lite.users.show', ['user' => $item['id']], true) . '">Show</a>',
-			'edit'   => '<a href="' . Funcs::route('AdminPages', 'wpsp_lite.users.edit', ['id' => $item['id']], true) . '">Edit</a>',
-			'delete' => '<a href="' . Funcs::route('AdminPages', 'wpsp_lite.users.delete', ['id' => $item['id']], true) . '">Delete</a>',
+			'show' => '<a href="' . esc_url(Funcs::route('AdminPages', 'wpsp_lite.users.show', ['user' => $item['id']], true)) . '">Show</a>',
+			'edit' => '<a href="' . esc_url(Funcs::route('AdminPages', 'wpsp_lite.users.edit', ['user' => $item['id']], true)) . '">Edit</a>',
 		];
 
-		return sprintf('%1$s %2$s', esc_html($item['name']), $this->row_actions($actions));
+		if ($item['id'] !== get_current_user_id() && current_user_can('delete_user', $item['id'])) {
+			$actions['delete'] = '<a href="' . esc_url($this->rowActionUrl('delete', $item['id'])) . '" onclick="return confirm(\'Delete?\')">Delete</a>';
+		}
+
+		return esc_html($item['name']) . ' ' . $this->row_actions($actions);
 	}
 
 
@@ -330,50 +309,25 @@ class Users extends BaseListTable {
 	 * Truy vấn database và trả về danh sách dữ liệu cho bảng.
 	 */
 	public function get_data() {
-		try {
-			$model = UsersModel::query();
+		$columns = ['id' => 'ID', 'name' => 'display_name', 'email' => 'user_email'];
 
-			// Lọc theo từ khóa tìm kiếm.
-			if ($this->search) {
-				$keyword = '%' . addcslashes($this->search, '\\%_') . '%';
-				$model->where(function($query) use ($keyword) {
-					$query->where('name', 'like', $keyword)->orWhere('email', 'like', $keyword);
-				});
-			}
+		$query = new \WP_User_Query([
+			'fields'         => ['ID', 'user_email', 'display_name'],
+			'search'         => $this->search ? '*' . $this->search . '*' : '',
+			'search_columns' => ['user_login', 'user_email', 'display_name'],
+			'orderby'        => $columns[is_string($this->orderby) ? $this->orderby : 'id'] ?? 'ID',
+			'order'          => is_string($this->order) && strtolower($this->order) === 'asc' ? 'ASC' : 'DESC',
+			'number'         => $this->itemsPerPage,
+			'paged'          => max(1, (int)$this->paged),
+		]);
 
-			/**
-			 * Cache tổng số lượng bản ghi trong 300s\
-			 * Dùng để tối ưu phân trang (pagination)
-			 */
-			$this->total_items = $model->count();
+		$this->total_items = $query->get_total();
 
-			$take = $this->itemsPerPage;          // Số item mỗi trang
-			$skip = ($this->paged - 1) * $take;   // Offset trong SQL
-
-			return $model->orderBy($this->orderby, $this->order)->skip($skip)->take($take)->get()->toArray();
-		}
-		catch (\Throwable $e) {
-			$users = get_users([
-				'fields'         => ['user_login', 'ID', 'user_email', 'display_name'],
-				'search'         => $this->search ? '*' . $this->search . '*' : '',
-				'search_columns' => ['user_login', 'user_email', 'display_name'],
-			]);
-			$users = array_map(function($user) {
-				return [
-					'id'    => $user->ID,
-					'_id'   => $user->ID,
-					'name'  => $user->display_name,
-					'email' => $user->user_email,
-				];
-			}, $users);
-
-			$this->total_items = count($users);
-
-			$take = $this->itemsPerPage;
-			$skip = ($this->paged - 1) * $take;
-
-			return array_slice($users, $skip, $take);
-		}
+		return array_map(fn($user) => [
+			'id'    => (int)$user->ID,
+			'name'  => $user->display_name,
+			'email' => $user->user_email,
+		], $query->get_results());
 	}
 
 

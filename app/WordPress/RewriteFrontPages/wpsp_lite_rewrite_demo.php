@@ -2,7 +2,6 @@
 
 namespace WPSPLITE\App\WordPress\RewriteFrontPages;
 
-use Illuminate\Support\Carbon;
 use WPSPCORELITE\App\Http\Request;
 use WPSPCORELITE\App\WordPress\RewriteFrontPages\BaseRewriteFrontPage;
 use WPSPLITE\App\Services\TestService;
@@ -156,8 +155,8 @@ class wpsp_lite_rewrite_demo extends BaseRewriteFrontPage {
 			$data['url']                          = $this->currentURL;
 			$data['name']                         = 'Rewrite front page for path: ' . $this->path;
 			$data['breadcrumb']['@id']            = $this->currentURL . '#breadcrumb';
-			$data['datePublished']                = Carbon::now()->format('Y-m-d\TH:i:sP');
-			$data['dateModified']                 = Carbon::now()->format('Y-m-d\TH:i:sP');
+			$data['datePublished']                = wp_date('c');
+			$data['dateModified']                 = wp_date('c');
 			$data['potentialAction'][0]['target'] = [$this->currentURL];
 			return $data;
 		}, 10, 2);

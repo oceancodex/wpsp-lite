@@ -2,46 +2,19 @@
 
 namespace WPSPLITE\App\Http\Middleware;
 
-use Closure;
-use WPSPCORELITE\App\Http\Request;
 use WP_HTTP_Response;
+use WPSPCORELITE\App\Http\Request;
 use WPSPLITE\Funcs;
 
-class VerifiedUserMiddleware {
+/**
+ * Giống EnsureEmailIsVerified nhưng báo lỗi 403 kèm liên kết gửi lại email, thay vì chuyển trang.
+ */
+class VerifiedUserMiddleware extends EnsureEmailIsVerified {
 
-	/**
-	 * Handle an incoming request.
-	 *
-	 * @param \Closure(\WPSPCORELITE\App\Http\Request): (\Symfony\Component\HttpFoundation\Response) $next
-	 */
-	public function handle(Request $request, Closure $next, $args = []) {
-		$requestPath = ltrim($request->getRequestUri(), '/\\');
+	protected function unverified(Request $request) {
+		$url = Funcs::route('RewriteFrontPages', 'wpsp_lite_verification.resend', true);
 
-		/**
-		 * Kiểm tra xem request hiện tại có khớp với path đã được đăng ký trong route hay không.\
-		 * Các route sẽ luôn được đăng ký và hoạt động.\
-		 * Ví dụ với AdminPages thì route sẽ luôn được đăng ký.\
-		 * Nếu không kiểm tra path thì sẽ luôn bị redirect về trang login với bất cứ request nào.
-		 */
-		if (
-			(is_admin()
-				&& (
-					@preg_match('/page=' . Funcs::instance()->_regexPath($args['route']->path) . '$/iu', $requestPath)
-					|| @preg_match('/page=' . Funcs::instance()->_regexPath($args['route']->fullPathRegex) . '$/iu', $requestPath)
-				)
-			)
-			|| @preg_match('/^' . Funcs::instance()->_regexPath($args['route']->path) . '$/iu', $requestPath)
-			|| @preg_match('/' . Funcs::instance()->_regexPath($args['route']->fullPathRegex) . '/iu', $requestPath)
-			|| @preg_match(Funcs::instance()->_regexPath($args['route']->fullPathRegex), $requestPath)
-		) {
-			if (!$request->user()?->hasVerifiedEmail()) {
-				$verificationUrl = Funcs::route('RewriteFrontPages', 'verification.resend', true);
-				$response = new WP_HTTP_Response('Tài khoản của bạn chưa xác thực! Vui lòng xác thực tài khoản <a href="' . $verificationUrl . '">tại đây</a>.', 403);
-				return $response;
-			}
-		}
-
-		return $next($request);
+		return new WP_HTTP_Response('Tài khoản của bạn chưa xác thực! Vui lòng xác thực tài khoản <a href="' . esc_url($url) . '">tại đây</a>.', 403);
 	}
 
 }

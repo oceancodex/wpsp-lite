@@ -2,18 +2,13 @@
 
 namespace WPSPLITE\App\Http\Controllers;
 
-use WPSPLITE\App\Events\UsersRegisteredEvent;
-use WPSPLITE\App\Widen\Support\Facades\Auth;
-use WPSPLITE\App\Widen\Support\Facades\Event;
-use WPSPLITE\App\Widen\Support\Facades\Password;
-use WPSPLITE\App\Widen\Support\Facades\RateLimiter;
-use WPSPLITE\App\Widen\Support\Facades\Request;
-use WPSPLITE\App\Widen\Traits\InstancesTrait;
-use WPSPLITE\App\Http\Requests\UsersCreateRequest;
-use WPSPLITE\App\Http\Requests\UsersUpdateRequest;
-use WPSPLITE\App\Models\UsersModel;
-use WPSPLITE\Funcs;
 use WPSPCORELITE\App\Http\Controllers\BaseController;
+use WPSPCORELITE\App\Http\Request;
+use WPSPLITE\App\Models\ActivityLogModel;
+use WPSPLITE\App\Models\UsersModel;
+use WPSPLITE\App\Widen\Support\Facades\RateLimiter;
+use WPSPLITE\App\Widen\Traits\InstancesTrait;
+use WPSPLITE\Funcs;
 
 class ApisController extends BaseController {
 
@@ -24,653 +19,205 @@ class ApisController extends BaseController {
 	 */
 
 	public function wpsp_lite(\WP_REST_Request $wpRestRequest, $path, $fullPath, $requestPath) {
-		// Lấy nonce từ request Rest API.
-		$action = 'wp_rest';
-		$nonce  = $wpRestRequest->get_param('_wpnonce');
+		// Tối đa 10 request / 60 giây, đếm theo user hoặc theo IP nếu là khách.
+		$key         = 'api_' . $this->funcs->_getAppShortName() . '_' . (get_current_user_id() ?: $this->request->getClientIp());
+		$maxAttempts = 10;
+		$accepted    = RateLimiter::attempt($key, $maxAttempts, function() {});
+		$remaining   = RateLimiter::remaining($key, $maxAttempts);
 
-//		if (!$nonce || !wp_verify_nonce($nonce, $action)) {
-//			return new \WP_REST_Response([
-//				'success' => false,
-//				'message' => 'Invalid nonce.',
-//			], 403);
-//		}
-
-		// Rate limit for 10 requests per 60 seconds based on the user display name or request IP address.
-		try {
-			$key                = 'api_' . $this->funcs->_getAppShortName() . '_' . (wp_get_current_user()->display_name ?? $this->request->getClientIp());
-			$maxAttempts        = 10;
-			$rateLimit          = RateLimiter::attempt($key, $maxAttempts, function() {});
-			$rateLimitRemaining = RateLimiter::remaining($key, $maxAttempts);
-			$rateLimitAccepted  = $rateLimit;
-		}
-		catch (\Throwable $e) {
-			$rateLimitAccepted  = true;
-			$rateLimitRemaining = null;
-		}
-
-		if (false === $rateLimitAccepted) {
-			// Test HttpException.
-//			header('Content-Type: text/html; charset=utf-8');
-//			throw new \WPSPLITE\App\Exceptions\HttpException(
-//				429,
-//				'Bạn đã gửi quá nhiều request. Vui lòng thử lại sau.',
-//				['Retry-After' => 60]
-//			);
-
-			return new \WP_REST_Response(Funcs::response(
-				false,
-				[
-					'rate_limit_remaining' => $rateLimitRemaining,
-				],
-				'Rate limit exceeded. Please try again later.'
-			), 429);
+		if ($accepted === false) {
+			return $this->json(false, ['rate_limit_remaining' => $remaining], 'Rate limit exceeded. Please try again later.', 429);
 		}
 
 		return Funcs::response(true, [
-			'rate_limit_remaining' => $rateLimitRemaining,
+			'rate_limit_remaining' => $remaining,
 			'current_user_name'    => wp_get_current_user()->display_name,
 		], 'This is a new API end point!');
 	}
 
 	/*
-	 *
+	 * Đăng nhập, đăng ký.
 	 */
 
-	public function getApiToken(\WP_REST_Request $wpRestRequest, $path, $fullPath, $requestPath) {
-		$login    = sanitize_text_field($wpRestRequest->get_param('login'));
-		$password = $wpRestRequest->get_param('password');
-		$refresh  = $wpRestRequest->get_param('refresh');
+	public function wpRestNonce() {
+		return $this->json(true, ['nonce' => wp_create_nonce('wp_rest')], 'Nonce retrieved');
+	}
 
-		if (!$login || !$password) {
-			wp_send_json(['success' => false, 'message' => 'Missing credentials'], 422);
-		}
-
-		// validate() thay vì attempt(): chỉ kiểm tra thông tin đăng nhập, không tạo session đăng nhập cho request API.
-		$guard = Funcs::auth()->guard();
-		if (!$guard->validate(['name' => $login, 'password' => $password])) {
-			wp_send_json(['success' => false, 'message' => 'Invalid credentials'], 422);
-		}
-
-		/** @var UsersModel $user */
-		$user = $guard->getLastAttempted();
-
-		/**
-		 * DB chỉ lưu hash (sha256) của token → không thể trả lại token cũ.
-		 * - Chưa có token hoặc refresh=1 → tạo token mới, lưu hash, trả token.
-		 * - Đã có token mà không refresh → báo lỗi thay vì trả về một token chưa được lưu (không dùng được).
-		 */
-		if ($user->api_token && !$refresh) {
-			wp_send_json([
-				'success' => false,
-				'message' => 'API token already exists. Send "refresh=1" to issue a new token (the old one will be revoked).',
-			], 409);
-		}
-
-		$token           = bin2hex(random_bytes(32));
-		$user->api_token = hash('sha256', $token);
-		$user->save();
-
-		wp_send_json([
-			'success' => true,
-			'data'    => [
-				'api_token' => $token,
-				'user'      => $user->toArray(),
-			],
-			'message' => 'API token retrieved',
+	public function login(Request $request) {
+		$data = $request->validate([
+			'login'       => 'required|string|max:100',
+			'password'    => 'required|string|max:4096',
+			'redirect_to' => 'nullable|string',
 		]);
 
-	}
-
-	public function testApiToken(\WP_REST_Request $wpRestRequest, $path, $fullPath, $requestPath) {
-		wp_send_json([
-			'success' => true,
-			'data'    => [
-//				'user' => Funcs::auth('api')->user()->toArray(),
-				'parameters' => $wpRestRequest->get_params(),
-			],
-			'message' => 'API token retrieved',
-		]);
-	}
-
-	/*
-	 *
-	 */
-
-	public function wpRestNonce(\WP_REST_Request $wpRestRequest, $path, $fullPath, $requestPath) {
-		$nonce = wp_create_nonce('wp_rest');
-		wp_send_json([
-			'success' => true,
-			'data'    => [
-				'nonce' => $nonce,
-			],
-			'message' => 'Nonce retrieved',
-		]);
-	}
-
-	public function register(\WP_REST_Request $wpRestRequest, UsersCreateRequest $request, $path, $fullPath, $requestPath) {
-		$data = $request->only(['name','email']);
-		$data['password'] = Hash::make($request->password);
-
-		// Create user
-		$user = UsersModel::create($data);
-
-		// Fire Registered event — useful if bạn dùng email verification / listeners
-		Event::dispatch(new UsersRegisteredEvent($user));
-
-		// Login user (optional)
-		Auth::login($user);
-
-		if (Funcs::wantsJson()) {
-			wp_send_json([
-				'success' => true,
-				'data'    => [
-					'user' => Funcs::auth()->user()->toArray(),
-				],
-				'message' => 'Login successful',
-			]);
-		}
-		else {
-			// Redirect to intended or home
-			wp_redirect(Funcs::route('RewriteFrontPages', 'wpsp_lite.index', ['endpoint' => 'abc'], true));
-		}
-		exit;
-	}
-
-	public function login(\WP_REST_Request $wpRestRequest, $path, $fullPath, $requestPath) {
-//		try {
-			// Lấy nonce từ request Rest API.
-			$action = 'wp_rest';
-			$nonce  = $wpRestRequest->get_param('_wpnonce');
-
-			if (!$nonce || !wp_verify_nonce($nonce, $action)) {
-				return new \WP_REST_Response([
-					'success' => false,
-					'message' => 'Invalid nonce.',
-				], 403);
-			}
-
-			// Get parameters.
-			$login 	  = sanitize_text_field($wpRestRequest->get_param('login'));
-			$password = $wpRestRequest->get_param('password');
-			$remember = $wpRestRequest->get_param('remember');
-			$redirect = $wpRestRequest->get_param('redirect_to') ? esc_url_raw($wpRestRequest->get_param('redirect_to')) : (wp_get_referer() ?? $this->request->getRequestUri());
-
-			if ($redirect == '/auth/login') {
-				$redirect = Funcs::route('AdminPages', 'wpsp_lite.index', true);
-			}
-
-			// Check missing parameters.
-			if (!$login || !$password) {
-				if (Funcs::wantsJson()) {
-					wp_send_json(['success' => false, 'message' => 'Missing credentials'], 422);
-				}
-				else {
-					wp_safe_redirect(add_query_arg(['auth' => 'missing'], $redirect));
-				}
-				exit;
-			}
-
-			// Login attempt via "email" or "name" and fire an action if login failed.
-			$field = filter_var($login, FILTER_VALIDATE_EMAIL) ? 'email' : 'name';
-
-			$attempt = Funcs::auth()->attempt([$field => $login, 'password' => $password], $remember);	// Attempt theo Facade WPSP
-//			$attempt = \Illuminate\Support\Facades\Auth::attempt([$field => $login, 'password' => $password], $remember);	// Attempt theo Facade Laravel
-
-			if (!$attempt) {
-				if (Funcs::wantsJson()) {
-					wp_send_json(['success' => false, 'message' => 'Invalid credentials'], 422);
-				}
-				else {
-					wp_safe_redirect(add_query_arg(['auth' => 'failed'], $redirect));
-				}
-				exit;
-			}
-
-			// Nếu attempt theo Laravel cần bỏ comment dòng này để lưu session thủ công.
-//			Auth::saveSessionsAndCookies();
-
-			// if (!empty($_POST['remember'])) { ... }
-
-			// Redirect after login success.
-			if (Funcs::wantsJson()) {
-				wp_send_json([
-					'success' => true,
-					'data'    => [
-						'user' => Funcs::auth()->user()->toArray(),
-					],
-					'message' => 'Login successful',
-				]);
-			}
-			else {
-				wp_safe_redirect($redirect);
-			}
-			exit;
-//		}
-//		catch (\Throwable $e) {
-//			if (Funcs::wantsJson()) {
-//				wp_send_json(['success' => false, 'message' => $e->getMessage()], 500);
-//			}
-//			else {
-//				wp_safe_redirect(wp_get_referer() ?: $this->request->getRequestUri());
-//			}
-//			exit;
-//		}
-	}
-
-	public function loginOriginal(Request $request) {
-		$credentials = $request->validate([
-			'login'    => ['required'],
-			'password' => ['required'],
-		]);
-
-		$remember = $request->boolean('remember');
-
-		if (!\Illuminate\Support\Facades\Auth::attempt(['name' => $request->login, 'password' => $request->password], $remember)) {
-
-			return back()
-				->withErrors([
-					'login' => 'Thông tin đăng nhập không đúng.'
-				])
-				->withInput();
+		if (!Funcs::auth()->attempt(['login' => $data['login'], 'password' => $data['password']], $request->boolean('remember'))) {
+			// Không nói rõ sai tên hay sai mật khẩu, để không lộ tài khoản nào tồn tại.
+			return $this->respond(false, null, 'login-failed', 422, $this->authUrl('login'));
 		}
 
-		// Chống session fixation.
-		$request->session()->regenerate();
-
-		return redirect()->intended('/');
+		return $this->respond(true, $this->currentUser(), 'login-success', 200, $data['redirect_to'] ?? home_url('/'));
 	}
 
-	public function logout(\WP_REST_Request $wpRestRequest, $path, $fullPath, $requestPath) {
+	public function register(Request $request) {
+		$allowed = is_multisite()
+			? in_array(get_site_option('registration'), ['user', 'all'], true)
+			: (bool)get_option('users_can_register');
+
+		// Tôn trọng cài đặt "Ai cũng có thể đăng ký" trong Cài đặt → Tổng quan.
+		if (!$allowed) {
+			return $this->respond(false, null, 'registration-disabled', 403, $this->authUrl('register'));
+		}
+
+		$data = $request->validate([
+			'name'     => ['required', 'string', 'max:60', 'unique:users,user_login', function($attribute, $value, $fail) {
+				if (!validate_username($value)) {
+					$fail('Tên chứa ký tự không hợp lệ.');
+				}
+			}],
+			'email'    => 'required|email|max:100|unique:users,user_email',
+			'password' => 'required|string|min:8|max:4096|confirmed',
+		]);
+
+		try {
+			// Vai trò do WordPress gán theo "Vai trò mặc định của thành viên mới", không nhận từ request.
+			$user = UsersModel::create(['login' => $data['name'], 'email' => $data['email'], 'password' => $data['password']]);
+		}
+		catch (\RuntimeException $e) {
+			return $this->respond(false, null, 'registration-failed', 422, $this->authUrl('register'));
+		}
+
+		do_action('wpsp_lite_user_registered', $user->wpUser());
+
+		Funcs::emailVerification()->send($user->wpUser());
+		Funcs::auth()->login($user->wpUser());
+		ActivityLogModel::record('auth', 'Đăng ký tài khoản: ' . $user->login);
+
+		return $this->respond(true, $this->currentUser(), 'register-success', 201, Funcs::route('RewriteFrontPages', 'wpsp_lite_verification.notice', true));
+	}
+
+	public function logout() {
 		Funcs::auth()->logout();
 
-		if (Funcs::wantsJson()) {
-			wp_send_json([
-				'success' => true,
-				'data'    => null,
-				'message' => 'Logout successful',
-			]);
-		}
-		wp_safe_redirect(wp_get_referer() ?: $this->request->getRequestUri());
-		exit;
-	}
-
-	public function testKeepLogin(\WP_REST_Request $wpRestRequest, $path, $fullPath, $requestPath) {
-		$user = Funcs::auth('web')->user() ?? null;
-		if ($user) {
-			$user = $user->toArray();
-			wp_send_json([
-				'success' => true,
-				'data'    => [
-					'user' => $user,
-				],
-				'message' => 'User retrieved',
-			]);
-		}
-		else {
-			wp_send_json([
-				'success' => false,
-				'data'    => null,
-				'message' => 'User not found',
-			]);
-		}
+		return $this->respond(true, null, 'logout-success', 200, $this->authUrl('login'));
 	}
 
 	/*
-	 *
+	 * Quên mật khẩu.
 	 */
 
-	public function forgotPassword(\WP_REST_Request $wpRestRequest, Request $request, $path, $fullPath, $requestPath) {
-		header('Content-Type: text/html; charset=utf-8');
+	public function forgotPassword(Request $request) {
+		$data = $request->validate(['email' => 'required|email']);
 
-		$request->validate(['email' => 'required|email']);
+		Funcs::passwords()->sendResetLink($data['email']);
 
-		// Send reset password link to the given user's email.
-		$status = Password::sendResetLink(
-			$request->only('email')
-		);
-
-		if (Funcs::wantsJson()) {
-			if ($status === Password::ResetLinkSent) {
-				wp_send_json([
-					'success' => true,
-					'data'    => null,
-					'message' => 'reset-link-sent',
-				]);
-			}
-			else {
-				wp_send_json([
-					'success' => false,
-					'data'    => null,
-					'message' => 'reset-link-sent-failed',
-				]);
-			}
-		}
-		else {
-			if ($status === Password::ResetLinkSent) {
-				wp_redirect(Funcs::route('AdminPages', 'wpsp_lite.dashboard', ['success' => 'reset-link-sent'], true));
-			}
-			else {
-				wp_redirect(Funcs::route('AdminPages', 'wpsp_lite.dashboard', ['error' => 'reset-link-sent-failed'], true));
-			}
-		}
-
-		exit;
+		// Luôn trả cùng một kết quả, để không lộ email nào có tài khoản.
+		return $this->respond(true, null, 'reset-link-sent', 200, $this->authUrl('forgot_password'));
 	}
 
 	public function resetPassword(Request $request) {
-		header('Content-Type: text/html; charset=utf-8');
-
-		$request->validate([
-			'token'    => 'required',
+		$data = $request->validate([
+			'token'    => 'required|string',
 			'email'    => 'required|email',
-			'password' => 'required|min:8|confirmed',
+			'password' => 'required|string|min:8|max:4096|confirmed',
 		]);
 
-		$status = Password::reset(
-			$request->only('email', 'password', 'password_confirmation', 'token'),
-			function(UsersModel $user, string $password) {
-				$user->forceFill([
-					'password' => Hash::make($password),
-				])->setRememberToken(Str::random(60));
-
-				$user->save();
-
-				event(new PasswordReset($user));
-			}
-		);
-
-		if (Funcs::wantsJson()) {
-			if ($status === Password::PasswordReset) {
-				wp_send_json([
-					'success' => true,
-					'data'    => null,
-					'message' => 'changed-password',
-				]);
-			}
-			else {
-				wp_send_json([
-					'success' => false,
-					'data'    => null,
-					'message' => 'reset-password-failed',
-				]);
-			}
-		}
-		else {
-			if ($status === Password::PasswordReset) {
-				wp_redirect(Funcs::route('AdminPages', 'wpsp_lite.dashboard', ['success' => 'changed-password'], true));
-			}
-			else {
-				wp_redirect(Funcs::route('AdminPages', 'wpsp_lite.dashboard', ['success' =>  $status], true));
-			}
+		if (!Funcs::passwords()->reset($data['email'], $data['token'], $data['password'])) {
+			return $this->respond(false, null, 'reset-password-failed', 422, $this->authUrl('forgot_password'));
 		}
 
-		exit;
+		return $this->respond(true, null, 'changed-password', 200, $this->authUrl('login'));
 	}
 
 	/*
-	 *
+	 * API token.
 	 */
 
-	public function usersUpdate(\WP_REST_Request $wpRestRequest, UsersUpdateRequest $request, $path, $fullPath, $requestPath, $id) {
-		// Lấy ID từ request: "/wp-json/wpsp/v1/users/(?P<id>\d+)/update"
-//		$id = $wpRestRequest->get_param('id');
+	/**
+	 * Đổi tên đăng nhập + mật khẩu lấy token cho ApiTokenAuthentication. Không tạo phiên đăng nhập.
+	 */
+	public function getApiToken(Request $request) {
+		$data = $request->validate([
+			'login'    => 'required|string|max:100',
+			'password' => 'required|string|max:4096',
+		]);
 
-		// Lấy user hiện tại.
-		$user = Auth::instance()->guard('web')->user() ?? null;
+		$user = Funcs::auth()->authenticate($data);
 
-		/**
-		 * Validate dữ liệu bằng cách:
-		 * 1. Khởi tạo form request.
-		 * 2. Truyền thêm thuộc tính.
-		 * 3. Validate dữ liệu.
-		 */
+		if (!$user) {
+			return $this->json(false, null, 'Invalid credentials', 422);
+		}
 
-		// Khởi tạo form request để validate dữ liệu.
-//		$app = Funcs::app();
-//		$req = UsersUpdateRequest::createFrom($app['request']);
-//		$req->setContainer($app);
-//		$req->setRedirector($app->make('redirect'));
+		if (Funcs::apiToken()->exists($user) && !$request->boolean('refresh')) {
+			return $this->json(false, null, 'API token already exists. Send "refresh=1" to issue a new token (the old one will be revoked).', 409);
+		}
 
-		// Đặt "input_user_id" để đảm bảo 2 việc:
-		// 1. User hiện tại giữ nguyên "email" thì vẫn validate thành công.
-		// 2. User hiện tại không thể đổi "email" thành email của một người khác.
-//		$req->input_user_id = $id;
+		return $this->json(true, ['token_type' => 'Bearer', 'api_token' => Funcs::apiToken()->issue($user)], 'API token issued');
+	}
 
-		// Truyền thêm "authUser" vào form request.
-//		$req->authUser = $user;
+	/** User hiện tại, dùng được với cả cookie + nonce lẫn API token. */
+	public function me() {
+		return $this->json(true, $this->currentUser(), 'User retrieved');
+	}
 
-		// Validate dữ liệu.
-//		$req->validateResolved();
-//		$req->validated();
+	/*
+	 * Users.
+	 */
 
-		// Nếu có user, thực hiện update.
-		if ($user && ($user->ID == $id || $user->id == $id)) {
-			// Chỉ cập nhật name / email. Không đưa thẳng get_params() vào update():
-			// sẽ cho phép ghi password (không hash), api_token...
-			$data = array_intersect_key((array)$wpRestRequest->get_params(), array_flip(['name', 'email']));
-			$data = array_map('sanitize_text_field', array_filter($data, 'is_scalar'));
-			if (isset($data['email']) && !is_email($data['email'])) {
-				wp_send_json(['success' => false, 'data' => null, 'message' => 'Invalid email'], 422);
-			}
+	public function usersUpdate(Request $request, $id) {
+		$id = absint($id);
+
+		if (!$id || !current_user_can('edit_user', $id) || !($user = UsersModel::find($id))) {
+			return $this->json(false, null, 'User not found', 404);
+		}
+
+		// Chỉ nhận name / email. Không đưa thẳng toàn bộ request vào update(): sẽ cho phép ghi mật khẩu, vai trò...
+		$data = $request->validate([
+			'name'  => 'sometimes|required|string|max:250',
+			'email' => 'sometimes|required|email|max:100|unique:users,user_email,' . $id . ',ID',
+		]);
+
+		if (isset($data['name'])) {
+			$data['name'] = sanitize_text_field($data['name']);
+		}
+
+		try {
 			$user->update($data);
-
-			$user = Funcs::auth()->user() ?? null;
-
-			wp_send_json([
-				'success' => true,
-				'data'    => [
-					'user' => $user,
-				],
-				'message' => 'User updated',
-			]);
 		}
-		else {
-			wp_send_json([
-				'success' => false,
-				'data'    => null,
-				'message' => 'User not found',
-			]);
+		catch (\RuntimeException $e) {
+			return $this->json(false, null, $e->getMessage(), 422);
 		}
+
+		return $this->json(true, ['user' => $user], 'User updated');
 	}
 
 	/*
 	 *
 	 */
 
-	public function sanctumGenerateAccessToken(\WP_REST_Request $wpRestRequest, $path, $fullPath, $requestPath) {
-		/** @var UsersModel $user */
+	private function currentUser(): ?array {
 		$user = Funcs::auth()->user();
+		return $user ? ['user' => new UsersModel($user)] : null;
+	}
 
-//		if ($user) {
-			try {
-				// Create token with specific abilities
-				$tokenName = 'api-token';
-				$token     = $user->createToken($tokenName, [
-					'read:posts',
-					'create:posts',
-					'edit:posts',
-				], Carbon::now()->addYear());
+	private function authUrl(string $name): string {
+		return Funcs::route('RewriteFrontPages', 'wpsp_lite_auth.' . $name, true);
+	}
 
-				if ($token) {
-					return [
-						'success' => true,
-						'data'    => [
-							'name'         => $tokenName,
-							'token_type'   => 'Bearer',
-							'access_token' => $token->plainTextToken,
-							'expires_at'   => $token->accessToken->expires_at,
-						],
-						'message' => 'Generate access token successful',
-					];
-				}
-				else {
-					return [
-						'success' => false,
-						'data'    => null,
-						'message' => 'Token name "' . $tokenName . '" already exists',
-					];
-				}
-			}
-			catch (\Throwable $e) {
-				return [
-					'success' => false,
-					'data'    => null,
-					'message' => $e->getMessage(),
-				];
-			}
-//		}
-
-//		return ['success' => false, 'message' => 'Invalid credentials'];
+	private function json(bool $success, $data, string $message, int $status = 200): \WP_REST_Response {
+		return new \WP_REST_Response(Funcs::response($success, $data, $message), $status);
 	}
 
 	/**
-	 * Tìm access token Sanctum từ header "Authorization: Bearer {id}|{token}" (hoặc chỉ {token}).
-	 * Token đã hết hạn bị coi là không hợp lệ: không được dùng token hết hạn để refresh ra token mới.
-	 * (Cần laravel/sanctum — bản LITE không cài sẵn.)
-	 *
-	 * @return \Laravel\Sanctum\PersonalAccessToken|null
+	 * JSON cho client gọi bằng fetch / ajax, chuyển trang kèm ?auth={message} cho form HTML (xem views/auth/message.php).
 	 */
-	protected function findValidSanctumToken() {
-		$bearer = $this->funcs->_getBearerToken();
-
-		if (!is_string($bearer) || $bearer === '' || !class_exists(\Laravel\Sanctum\PersonalAccessToken::class)) {
-			return null;
+	private function respond(bool $success, $data, string $message, int $status, string $redirect) {
+		if (Funcs::wantsJson()) {
+			return $this->json($success, $data, $message, $status);
 		}
 
-		$accessToken = \Laravel\Sanctum\PersonalAccessToken::findToken($bearer);
-
-		if (!$accessToken) {
-			return null;
-		}
-
-		if ($accessToken->expires_at && strtotime((string)$accessToken->expires_at) < time()) {
-			return null;
-		}
-
-		return $accessToken;
-	}
-
-	public function sanctumRefreshAccessToken(\WP_REST_Request $wpRestRequest, $path, $fullPath, $requestPath) {
-		/** @var \Laravel\Sanctum\PersonalAccessToken|null $accessToken */
-		$accessToken = $this->findValidSanctumToken();
-
-		if (!$accessToken) {
-			wp_send_json([
-				'success' => false,
-				'data'    => null,
-				'message' => 'Invalid or expired access token',
-			], 401);
-			exit;
-		}
-
-		// Sinh token mới.
-		$plainAccessToken = sprintf(
-			'%s%s%s',
-			$this->funcs->_config('sanctum.token_prefix', ''),
-			$accessEntropy = Str::random(64),
-			hash('crc32b', $accessEntropy)
-		);
-
-		$accessToken->forceFill([
-			'token'        => hash('sha256', $plainAccessToken),
-			'expires_at'   => Carbon::now()->addMonths(2),
-			'last_used_at' => Carbon::now(),
-		])->save();
-
-		wp_send_json([
-			'success' => true,
-			'data'    => [
-				'access_token' => $accessToken->getKey() . '|' . $plainAccessToken,
-				'expires_at'   => $accessToken->expires_at,
-			],
-			'message' => 'Refresh access token successful',
-		]);
+		// Chỉ cho chuyển tới địa chỉ thuộc website này.
+		wp_safe_redirect(add_query_arg('auth', $message, wp_validate_redirect($redirect, home_url('/'))));
 		exit;
-	}
-
-	public function sanctumRevokeAccessToken(\WP_REST_Request $wpRestRequest, $path, $fullPath, $requestPath) {
-		// Thu hồi được cả token đã hết hạn → chỉ cần token tồn tại (findToken kiểm tra id + hash).
-		$bearer      = $this->funcs->_getBearerToken();
-		$accessToken = (is_string($bearer) && $bearer !== '' && class_exists(\Laravel\Sanctum\PersonalAccessToken::class))
-			? \Laravel\Sanctum\PersonalAccessToken::findToken($bearer)
-			: null;
-
-		if (!$accessToken) {
-			wp_send_json([
-				'success' => false,
-				'data'    => null,
-				'message' => 'Invalid access token',
-			], 401);
-			exit;
-		}
-
-		$accessToken->delete();
-
-		wp_send_json([
-			'success' => true,
-			'data'    => null,
-			'message' => 'Revoke access token successful',
-		]);
-		exit;
-	}
-
-	public function testSanctumReadPosts(\WP_REST_Request $wpRestRequest, $path, $fullPath, $requestPath) {
-		$posts = get_posts([
-			'post_type'      => 'post',
-			'posts_per_page' => 10,
-		]);
-
-		return [
-			'posts' => array_map(function($post) {
-				return [
-					'id'      => $post->ID,
-					'title'   => $post->post_title,
-					'content' => $post->post_content,
-					'date'    => $post->post_date,
-				];
-			}, $posts),
-		];
-	}
-
-	/*
-	 *
-	 */
-
-	public function validationParamsDirectTest(\WP_REST_Request $wpRestRequest, $path, $fullPath, $requestPath) {
-
-		// Sử dụng validation của class hiện tại.
-		$this->request->validate([
-		    'username' => 'required|string|max:255|unique:cm_users,username',
-			'email'    => 'required|email',
-		], $wpRestRequest->get_params());
-
-		// Sử dụng validation của $request.
-//		$this->request->validate([
-//			'username' => 'required|string|max:255|unique:cm_users,username',
-//			'email'    => 'required|email',
-//		]);
-
-		wp_send_json([
-			'success' => true,
-			'data'    => $wpRestRequest->get_params(),
-			'message' => 'Validation successful',
-		]);
-	}
-
-	public function validationParamsFormRequestTest(\WP_REST_Request $wpRestRequest, $path, $fullPath, $requestPath) {
-		// Validate dữ liệu qua FormRequest.
-		$app     = Funcs::app();
-		$request = UsersUpdateRequest::createFrom($this->request);
-		$request->setContainer($app);
-		$request->setRedirector($app->make('redirect'));
-		$request->validateResolved();
-		$request->validated();
-
-		wp_send_json([
-			'success' => true,
-			'data'    => $request->all(),
-			'message' => 'Validation successful',
-		]);
 	}
 
 }

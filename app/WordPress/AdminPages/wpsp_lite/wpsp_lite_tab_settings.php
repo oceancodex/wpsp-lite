@@ -4,7 +4,7 @@ namespace WPSPLITE\App\WordPress\AdminPages\wpsp_lite;
 
 use WPSPCORELITE\App\Http\Request;
 use WPSPCORELITE\App\WordPress\AdminPages\BaseAdminPage;
-use WPSPLITE\App\Http\Requests\SettingsUpdateRequest;
+use WPSPLITE\App\Models\ActivityLogModel;
 use WPSPLITE\App\Models\SettingsModel;
 use WPSPLITE\App\Widen\Traits\InstancesTrait;
 use WPSPLITE\Funcs;
@@ -165,8 +165,7 @@ class wpsp_lite_tab_settings extends BaseAdminPage {
 	 */
 
 	public function adminPageMetaBoxes() {
-//		$settings = SettingsModel::query()->where('key', 'settings')->pluck('value')->first();
-//		$settings = json_decode($settings ?? '', true);
+		$settings = SettingsModel::settings();
 
 		return [
 			'side' => [
@@ -179,7 +178,7 @@ class wpsp_lite_tab_settings extends BaseAdminPage {
 				'inputsdiv' => [
 					'title' => 'Settings',
 					'view'  => Funcs::app()->bound('view') ? Funcs::view('admin-pages.wpsp_lite.settings.inputs') : Funcs::instance()->_getResourcesPath('/views/admin-pages/wpsp_lite/settings/inputs.php'),
-					'data'  => ['settings' => $settings ?? []],
+					'data'  => ['settings' => $settings, 'test' => SettingsModel::value('test', '')],
 				],
 				'testhiddendiv' => [
 					'title' => 'Test hidden',
@@ -212,79 +211,29 @@ class wpsp_lite_tab_settings extends BaseAdminPage {
 
 	public function update(Request $request) {
 		$this->verifyAdminAction('wpsp_lite_save_settings');
-//		dd($this->request->route());
 
-//		try {
-			// Validate trực tiếp 1.
-//			$this->request->validate([
-//				'test' => ['required', 'string', 'min:100'],
-//			], [
-//				'test.required' => 'Test is required.',
-//			]);
+		// Sai dữ liệu → ValidationException → trang lỗi 422 có nút quay lại (form giữ nguyên nội dung đã nhập).
+		$data = $request->validate([
+			'settings'                    => 'array',
+			'settings.logo'               => 'nullable|url|max:500',
+			'settings.logo_attachment_id' => 'nullable|integer|min:1',
+			'settings.setting_1'          => 'nullable|string|max:255',
+			'settings.setting_2'          => 'nullable|string|max:255',
+			'settings.expiry_date'        => 'nullable|string|max:30',
+			'settings.repeater_demo'      => 'nullable|array',
+			'test'                        => 'nullable|string|min:10|max:255',
+		], [
+			'test.min' => 'Test phải có ít nhất 10 ký tự.',
+		]);
 
-			// Validate trực tiếp 2.
-//			$this->request->validation->validate(
-//				$this->request->all(),
-//				[
-//					'test' => ['required', 'string', 'min:100']
-//				],
-//				[
-//					'test.required' => 'Test là bắt buộc.'
-//				]
-//			);
-//
-//			$request->validate([
-//				'test' => 'required|string|min:100',
-//			], [
-//				'test' => 'Test là bắt buộc.',
-//			]);
+		SettingsModel::saveSettings(map_deep($data['settings'] ?? [], fn($value) => sanitize_text_field((string)$value)));
 
-			// Validate sử dụng FormRequest.
-//			$app     = Application::instance();
-//			$request = SettingsUpdateRequest::createFrom(app('request'));
-//			$request->setContainer($app);
-//			$request->setRedirector($app->make('redirect'));
-//			$request->validateResolved();
-//			$request->validated();
+		if (array_key_exists('test', $data)) {
+			SettingsModel::updateOrCreate(['key' => 'test'], ['value' => sanitize_text_field((string)$data['test'])]);
+		}
 
-			$settings = $request->input('settings');
-			$test     = $request->input('test');
-
-//		    $existSettings = Cache::getItemValue('settings');
-//			$existSettings = SettingsModel::query()->where('key', 'settings')->first();
-//			$existSettings = json_decode($existSettings['value'] ?? '', true);
-//			$existSettings = array_merge($existSettings ?? [], $settings ?? []);
-
-			// Save settings into cache.
-//	        Cache::set('settings', function() use ($existSettings) {
-//	            return $existSettings;
-//	        });
-
-			// Delete license information cache.
-//		    Cache::delete('license_information');
-
-			// Save settings into database.
-//			$settings = SettingsModel::query()->updateOrCreate([
-//				'key' => 'settings',
-//			], [
-//				'value' => json_encode($existSettings),
-//			]);
-
-//			if ($test) {
-//				$test = SettingsModel::query()->updateOrCreate([
-//					'key' => 'test',
-//				], [
-//					'value' => $test,
-//				]);
-//			}
-
-//			return redirect()->back()->with(['updated' => true])->withInput()->send();
-
-			return wp_redirect(Funcs::route('AdminPages', 'wpsp_lite.settings.index', ['updated' => true], true));
-//		}
-//		catch (\Throwable $e) {
-//			Funcs::notice($e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine() . ' => File: ' . __FILE__, 'error');
-//		}
+		ActivityLogModel::record('settings', 'Cập nhật cài đặt');
+		$this->redirectWith(Funcs::route('AdminPages', 'wpsp_lite.settings.index', true), ['updated' => 'true']);
 	}
 
 	public function destroy(Request $request) {}
