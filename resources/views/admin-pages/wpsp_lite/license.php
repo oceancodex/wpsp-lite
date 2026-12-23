@@ -15,7 +15,7 @@
                     </div>
                     <div class="inside">
                         <label class="screen-reader-text" for="settings[license_key]"><?php echo wpsp_lite_trans('messages.license_key') ?></label>
-                        <input type="text" name="settings[license_key]" id="settings[license_key]" value="<?php echo $settings['license_key'] ?? '' ?>" style="margin-top: 5px; width: 100%;" placeholder="xxxx-xxxx-xxxx-xxxx-xxxx"/>
+                        <input type="text" name="settings[license_key]" id="settings[license_key]" value="<?php echo esc_attr($settings['license_key'] ?? ''); ?>" style="margin-top: 5px; width: 100%;" placeholder="xxxx-xxxx-xxxx-xxxx-xxxx"/>
                     </div>
                 </div>
                 <button type="submit" class="button button-primary"><?php echo wpsp_lite_trans('Save changes', null, true) ?></button>

@@ -337,22 +337,14 @@ class wpsp_lite extends BaseAdminPage {
 //				'wpUser',
 				'current_wp_user',
 			))->with([
-				'checkDatabase' => $this->checkDatabase,
+				'checkDatabase'         => $this->checkDatabase,
+				'admin_page_meta_boxes' => $this->admin_page_meta_boxes,
+				'screen_columns'        => $this->screen_columns,
+				'table'                 => $this->table,
 			]);
 		}
 		catch (\Throwable $e) {
-//			Funcs::notice($e->getMessage() . ' <code>(' . __CLASS__ . ')</code>', 'error');
-
-			$current_wp_user = wp_get_current_user();
-//			$checkDatabase   = $this->checkDatabase;
-			$funcs           = Funcs::instance();
-
-			$admin_page_meta_boxes = $this->admin_page_meta_boxes;
-			$screen_columns = $this->screen_columns;
-
-			$table = $this->table;
-
-			include_once(Funcs::instance()->_getResourcesPath('/views/admin-pages/wpsp_lite/main.php'));
+			Funcs::notice(esc_html($e->getMessage()) . ' <code>(' . __CLASS__ . ')</code>', 'error', true, true);
 		}
 	}
 

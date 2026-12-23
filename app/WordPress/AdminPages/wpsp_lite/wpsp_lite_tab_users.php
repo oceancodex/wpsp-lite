@@ -259,10 +259,12 @@ class wpsp_lite_tab_users extends BaseAdminPage {
 //			if (!$request->user()?->hasRole('super_admin')) {
 				Funcs::notice(Funcs::trans('You do not have permission to view this user!', null, true), 'error');
 //			    wp_die('You do not have permission to view this user!');
+				return; // Không đưa dữ liệu user ra view khi không có quyền.
 			}
 		}
 		catch (\Throwable $e) {
 			Funcs::notice($e->getMessage() . ' in: ' . __FILE__ . ':' . __LINE__, 'error');
+			return;
 		}
 
 		$user = get_user_by('id', $user);

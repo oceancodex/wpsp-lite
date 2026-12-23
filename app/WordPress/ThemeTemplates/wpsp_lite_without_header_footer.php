@@ -21,7 +21,7 @@ class wpsp_lite_without_header_footer extends BaseThemeTemplates {
 	 */
 
 	public function customProperties(Request $request) {
-		$this->path = Funcs::instance()->_getResourcesPath('/views/theme-templates/' . $this->name . '.blade.php');
+		$this->path = Funcs::instance()->_getResourcesPath('/views/theme-templates/' . $this->name . '.php');
 	}
 
 }

@@ -19,7 +19,9 @@
 						<tr>
 							<td>
 								<?php
-								echo '<pre>'; print_r(isset($current_wp_user->data) ? $current_wp_user->data : null); echo '</pre>';
+								// Không in hash mật khẩu và khóa kích hoạt.
+								$info = array_diff_key((array)($current_wp_user->data ?? []), ['user_pass' => 1, 'user_activation_key' => 1]);
+								echo '<pre>' . esc_html(print_r($info, true)) . '</pre>';
 								?>
 							</td>
 						</tr>

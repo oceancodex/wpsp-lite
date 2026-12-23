@@ -1,0 +1,32 @@
+<div class="wpsp-lite-admin-media-upload <?php echo esc_attr($class ?? ''); ?>" data-no_image_url="<?php echo esc_attr(wpsp_lite_asset('widen/media/images/no-image.jpg')); ?>">
+	<div class="d-flex align-items-start gap-0">
+		<button class="button button-primary button-upload rounded-end-0" type="button" id="<?php echo esc_attr($button_id ?? ''); ?>">Chọn tệp tin</button>
+		<div class="hiddenx mb-0 flex-grow-1">
+			<input type="text"
+			       id="<?php echo esc_attr($attachment_id ?? ''); ?>"
+			       name="<?php echo esc_attr($attachment_name ?? ''); ?>"
+			       value="<?php echo esc_attr($attachment_value ?? ''); ?>"
+			       class="media-attachment-value hiddenx m-0"
+			       placeholder="<?php echo esc_attr($attachment_placeholder ?? 'Attachment ID'); ?>"
+				   data-default_placeholder="Attachment ID"
+			/>
+			<input type="text"
+			       id="<?php echo esc_attr($url_id ?? ''); ?>"
+			       name="<?php echo esc_attr($url_name ?? ''); ?>"
+			       value="<?php echo esc_attr($url_value ?? ''); ?>"
+			       class="media-url-value hiddenx m-0"
+			       placeholder="<?php echo esc_attr($url_placeholder ?? 'URL'); ?>"
+				   data-default_placeholder="URL"
+			/>
+			<input type="text"
+			       id="<?php echo esc_attr($file_name_id ?? ''); ?>"
+			       name="<?php echo esc_attr($file_name_name ?? ''); ?>"
+			       value="<?php echo esc_attr($file_name_value ?? ''); ?>"
+			       class="media-file-name-value m-0 w-100 border-start-0 border-end-0"
+			       placeholder="<?php echo esc_attr($file_name_placeholder ?? 'File name'); ?>"
+				   data-default_placeholder="File name"
+			/>
+		</div>
+		<button class="button button-remove rounded-start-0" type="button">Xóa</button>
+	</div>
+</div>

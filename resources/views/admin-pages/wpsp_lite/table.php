@@ -1,10 +1,54 @@
-<form method="GET">
-    <input type="hidden" name="page" value="{{ $_REQUEST['page'] ?? '' }}"/>
-    <input type="hidden" name="tab" value="{{ $_REQUEST['tab'] ?? '' }}"/>
-    <?php
-        $table?->prepare_items();
-        $table?->views();
-        $table?->search_box('Search', 'search_id');
-        $table?->display();
-    ?>
-</form>
+<?php if (($requestParams['doaction'] ?? null) == 'create'): ?>
+    <form method="POST">
+        <input name="action" value="create_setting" type="hidden"/>
+        <?php wp_nonce_field('wpsp_lite_create_setting'); ?>
+        <div id="poststuff" class="row gx-3">
+            <div class="col">
+                <div class="meta-box-sortables ui-sortable">
+                    <div class="postbox">
+
+                        <div class="postbox-header">
+                            <h2 class="hndle ui-sortable-handle"><?php echo esc_html(wpsp_lite_trans('Add new setting', null, true)); ?></h2>
+                            <div class="handle-actions">
+                                <button type="button" class="handlediv" aria-expanded="true">
+                                    <span class="toggle-indicator"></span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="inside form-table w-auto">
+
+                            <div class="input-group mt-2 mb-3">
+                                <label for="key">
+                                    <?php echo esc_html(wpsp_lite_trans('Key', null, true)); ?>:
+                                    <input type="text" id="key" name="key" class="w-100 mt-1" value="<?php echo esc_attr(wp_unslash($_POST['key'] ?? '')); ?>"/>
+                                </label>
+                            </div>
+
+                            <div class="input-group mt-2">
+                                <label for="value">
+                                    <?php echo esc_html(wpsp_lite_trans('Value', null, true)); ?>:
+                                    <input type="text" id="value" name="value" class="w-100 mt-1" value="<?php echo esc_attr(wp_unslash($_POST['value'] ?? '')); ?>"/>
+                                </label>
+                            </div>
+
+                        </div>
+
+                    </div>
+                    <button type="submit" class="button button-primary"><?php echo esc_html(wpsp_lite_trans('Add new', null, true)); ?></button>
+                </div>
+            </div>
+        </div>
+    </form>
+<?php else: ?>
+    <form method="GET">
+        <input type="hidden" name="page" value="<?php echo esc_attr(wp_unslash($_REQUEST['page'] ?? '')); ?>"/>
+        <input type="hidden" name="tab" value="<?php echo esc_attr(wp_unslash($_REQUEST['tab'] ?? '')); ?>"/>
+        <?php
+            $table?->prepare_items();
+            $table?->views();
+            $table?->search_box('Search', 'search_id');
+            $table?->display();
+        ?>
+    </form>
+<?php endif; ?>

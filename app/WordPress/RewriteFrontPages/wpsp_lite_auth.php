@@ -3,7 +3,6 @@
 namespace WPSPLITE\App\WordPress\RewriteFrontPages;
 
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
-use Illuminate\Support\Str;
 use WPSPCORELITE\App\Http\Request;
 use WPSPCORELITE\App\WordPress\RewriteFrontPages\BaseRewriteFrontPage;
 use WPSPLITE\App\Widen\Traits\InstancesTrait;
@@ -68,7 +67,7 @@ class wpsp_lite_auth extends BaseRewriteFrontPage {
 	public function notice(Request $request) {
 		@http_response_code(200);
 		$resend = $request->get('resend') ?? false;
-		echo view('auth.verify-email', compact('resend'));
+		echo Funcs::view('auth.verify-email', compact('resend'));
 		exit;
 	}
 
@@ -85,7 +84,7 @@ class wpsp_lite_auth extends BaseRewriteFrontPage {
 
 	public function resetPassword(Request $request, $token = null) {
 		$token = $request->route('token');
-		$token = Str::before($token, '?email=');
+		$token = explode('?email=', (string)$token)[0];
 		echo Funcs::view('auth.reset-password', [
 			'email' => $request->get('email') ?? '',
 			'token' => $token ?? '',

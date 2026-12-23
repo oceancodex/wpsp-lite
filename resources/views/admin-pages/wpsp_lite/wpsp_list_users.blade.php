@@ -13,11 +13,11 @@
 		<input type="hidden" name="page" value="{{ $_REQUEST['page'] ?? '' }}"/>
 		<input type="hidden" name="tab" value="{{ $_REQUEST['tab'] ?? '' }}"/>
 		@php
-//			$table?->prepare_items();
-//			$table?->views();
-//			$table?->search_box('Search', 'search_id');
-//			$table?->bulk_edit();
-//			$table?->display();
+			$table?->prepare_items();
+			$table?->views();
+			$table?->search_box('Search', 'search_id');
+			$table?->bulk_edit();
+			$table?->display();
 		@endphp
 	</form>
 @endsection

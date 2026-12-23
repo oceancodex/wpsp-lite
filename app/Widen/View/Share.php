@@ -2,11 +2,10 @@
 
 namespace WPSPLITE\App\Widen\View;
 
-use WPSPLITE\App\Widen\View\View;
 use WPSPLITE\App\Widen\Traits\InstancesTrait;
 
 /**
- * @property \WPSPLITE\App\Widen\View\View $view
+ * @property \WPSPCORELITE\App\View\Factory $view
  */
 class Share extends \WPSPCORELITE\App\View\Share {
 
@@ -19,7 +18,7 @@ class Share extends \WPSPCORELITE\App\View\Share {
 	 */
 
 	public function afterConstruct() {
-		$this->view = $this->funcs->_getApplication('view');
+		$this->view = $this->funcs->_viewInstance();
 	}
 
 	/*
@@ -46,7 +45,7 @@ class Share extends \WPSPCORELITE\App\View\Share {
 	 * Điền view name vào mảng để chia sẻ cho các view đó.
 	 */
 	public function compose() {
-		$this->view?->composer(['*'], function(View $view) {
+		$this->view?->composer(['*'], function($view) {
 			global $notice;
 			$view->with('current_view_name', $view->getName());
 			$view->with('notice', $notice);
