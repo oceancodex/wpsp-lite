@@ -279,15 +279,13 @@ $helperContent = file_get_contents(__DIR__ . '/../app/Helpers/Helpers.php');
 $helperContent = preg_replace('/wpsp_lite_/', $prefixHelpers, $helperContent);
 file_put_contents(__DIR__ . '/../app/Helpers/Helpers.php', $helperContent);
 
-//// Replace in Model files.
-//$modelPaths = getDirContents(__DIR__ . '/../app/Models');
-//foreach ($modelPaths as $modelPath) {
-//	$modelContent = file_get_contents($modelPath);
-//	$modelContent = preg_replace('/wpsp_lite_\'/', $prefixDBTable . '\'', $modelContent);
-//	$modelContent = preg_replace('/\'wp_wpsp\'/', '\'' . $wpTablePrefix . $projectShortName . '\'', $modelContent);
-//	$modelContent = preg_replace('/\'wpsp\'/', '\'' . $projectShortName . '\'', $modelContent);
-//	file_put_contents($modelPath, $modelContent);
-//}
+// Replace in Model files: tên option và action riêng cho từng plugin, để bản clone không dùng chung dữ liệu với plugin gốc.
+$modelPaths = getDirContents(__DIR__ . '/../app/Models');
+foreach ($modelPaths as $modelPath) {
+	$modelContent = file_get_contents($modelPath);
+	$modelContent = preg_replace('/wpsp_lite_/', $projectShortName . '_', $modelContent);
+	file_put_contents($modelPath, $modelContent);
+}
 
 // Rename "app/Helpers/Helpers.php" file.
 rename(__DIR__ . '/../app/Helpers/Helpers.php', __DIR__ . '/../app/Helpers/' . $prefixEnv . 'Helpers_' . $time . '.php');
@@ -348,11 +346,6 @@ $pluginContent = file_get_contents(__DIR__ . '/../public/plugin.json');
 $pluginContent = preg_replace('/name": "(.+?)"/', 'name": "' . $projectName . '"', $pluginContent);
 file_put_contents(__DIR__ . '/../public/plugin.json', $pluginContent);
 
-// Replace in "Database.min.js" file.
-$databaseMinContent = file_get_contents(__DIR__ . '/../public/ts/web/admin-pages/wpsp-lite/Database.min.js');
-$databaseMinContent = preg_replace('/wpsp_lite_/', $projectShortName . '_', $databaseMinContent);
-file_put_contents(__DIR__ . '/../public/ts/web/admin-pages/wpsp-lite/Database.min.js', $databaseMinContent);
-
 // Replace in "admin.min.js" file.
 $adminMinContent = file_get_contents(__DIR__ . '/../public/ts/web/admin.min.js');
 $adminMinContent = preg_replace('/wpsp_lite_/', $projectShortName . '_', $adminMinContent);
@@ -381,11 +374,6 @@ foreach ($viewPaths as $viewPath) {
 	$viewContent = preg_replace('/wpsp-lite-admin/', $projectShortName . '-admin', $viewContent);
 	file_put_contents($viewPath, $viewContent);
 }
-
-// Replace in "Database.ts" file.
-$databaseContent = file_get_contents(__DIR__ . '/../resources/ts/web/admin-pages/wpsp-lite/Database.ts');
-$databaseContent = preg_replace('/wpsp_lite_/', $projectShortName . '_', $databaseContent);
-file_put_contents(__DIR__ . '/../resources/ts/web/admin-pages/wpsp-lite/Database.ts', $databaseContent);
 
 // Replace in "admin.ts" file.
 $adminTSContent = file_get_contents(__DIR__ . '/../resources/ts/web/admin.ts');
