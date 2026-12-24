@@ -70,12 +70,12 @@ class ApisController extends BaseController {
 		}
 
 		$data = $request->validate([
-			'name'     => ['required', 'string', 'max:60', 'unique:users,user_login', function($attribute, $value, $fail) {
+			'name'     => ['required', 'string', 'max:60', 'unique:wp.users,user_login', function($attribute, $value, $fail) {
 				if (!validate_username($value)) {
 					$fail('Tên chứa ký tự không hợp lệ.');
 				}
 			}],
-			'email'    => 'required|email|max:100|unique:users,user_email',
+			'email'    => 'required|email|max:100|unique:wp.users,user_email',
 			'password' => 'required|string|min:8|max:4096|confirmed',
 		]);
 
@@ -174,7 +174,7 @@ class ApisController extends BaseController {
 		// Chỉ nhận name / email. Không đưa thẳng toàn bộ request vào update(): sẽ cho phép ghi mật khẩu, vai trò...
 		$data = $request->validate([
 			'name'  => 'sometimes|required|string|max:250',
-			'email' => 'sometimes|required|email|max:100|unique:users,user_email,' . $id . ',ID',
+			'email' => 'sometimes|required|email|max:100|unique:wp.users,user_email,' . $id . ',ID',
 		]);
 
 		if (isset($data['name'])) {

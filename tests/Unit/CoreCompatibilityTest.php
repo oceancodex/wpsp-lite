@@ -4,12 +4,11 @@ namespace WPSPLITE\Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
 use WPSPCORELITE\App\Http\Request;
-use WPSPLITE\App\Widen\Config\Config;
 use WPSPLITE\App\Widen\Support\Facades\Cache;
 use WPSPLITE\Funcs;
 
 /**
- * Plugin phải chạy giống nhau khi require wpsp-core-lite và khi đổi sang wpsp-core.
+ * Những gì phải giống nhau giữa wpsp-core-lite và wpsp-core (sau khi chuyển theo UPGRADE.md).
  */
 class CoreCompatibilityTest extends TestCase {
 
@@ -30,9 +29,8 @@ class CoreCompatibilityTest extends TestCase {
 	}
 
 	public function test_config_works_without_extra_packages(): void {
-		$config = Config::instance();
-		$this->assertTrue($config->has('app.name'));
-		$this->assertSame('x', $config->get('khong.co', 'x'));
+		$this->assertNotEmpty(Funcs::config('app.name'));
+		$this->assertSame('x', Funcs::config('khong.co', 'x'));
 	}
 
 	public function test_validator_is_bound_and_summarizes_errors(): void {
@@ -48,8 +46,8 @@ class CoreCompatibilityTest extends TestCase {
 		}
 	}
 
-	public function test_file_store_supports_tags(): void {
-		$cache = Cache::store('file');
+	public function test_transient_store_supports_tags(): void {
+		$cache = Cache::store('transient');
 		$cache->tags(['compat'])->put('k', 1, 60);
 		$this->assertSame(1, $cache->tags(['compat'])->get('k'));
 		$cache->tags(['compat'])->flush();

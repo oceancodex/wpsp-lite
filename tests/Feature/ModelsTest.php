@@ -48,11 +48,12 @@ class ModelsTest extends TestCase {
 	}
 
 	public function test_unique_rule(): void {
-		$user  = $this->makeUser();
+		// User có sẵn: Laravel hỏi database bằng kết nối riêng, không thấy dữ liệu trong transaction của test.
+		$user  = UsersModel::find(get_users(['number' => 1, 'fields' => 'ID'])[0]);
 		$check = fn(string $rule) => Funcs::validation()->make(['email' => $user->email], ['email' => $rule])->passes();
 
-		$this->assertFalse($check('unique:users,user_email'));
-		$this->assertTrue($check('unique:users,user_email,' . $user->id . ',ID'));
+		$this->assertFalse($check('unique:wp.users,user_email'));
+		$this->assertTrue($check('unique:wp.users,user_email,' . $user->id . ',ID'));
 	}
 
 	public function test_custom_roles_and_capabilities(): void {

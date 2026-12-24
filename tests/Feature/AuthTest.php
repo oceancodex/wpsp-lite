@@ -51,8 +51,10 @@ class AuthTest extends TestCase {
 			$this->assertFalse(Auth::emailVerification()->isVerified($user));
 			$this->assertStringContainsString('/wpsp-lite-verification/email/verify/' . $user->ID . '/', end($this->mails)['message']);
 
+			// Email của user có sẵn, xem ModelsTest::test_unique_rule().
+			$taken = get_users(['number' => 1])[0]->user_email;
 			$this->expectException(ValidationException::class);
-			$this->controller()->register($this->jsonRequest($data));
+			$this->controller()->register($this->jsonRequest(['name' => $name . 'x', 'email' => $taken] + $data));
 		}
 		finally {
 			remove_filter('pre_option_users_can_register', $open);

@@ -4,8 +4,8 @@ namespace WPSPLITE\Tests\Unit;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use WPSPCORELITE\App\Validation\Factory;
 use WPSPCORELITE\App\Validation\ValidationException;
+use WPSPLITE\Funcs;
 
 class ValidatorTest extends TestCase {
 
@@ -39,22 +39,22 @@ class ValidatorTest extends TestCase {
 
 	#[DataProvider('cases')]
 	public function test_rules(array $data, string $rules, bool $passes): void {
-		$this->assertSame($passes, (new Factory())->make($data, ['f' => $rules])->passes());
+		$this->assertSame($passes, Funcs::validation()->make($data, ['f' => $rules])->passes());
 	}
 
 	public function test_validate_returns_only_declared_fields(): void {
-		$data = (new Factory())->validate(['name' => 'An', 'role' => 'administrator'], ['name' => 'required']);
+		$data = Funcs::validation()->validate(['name' => 'An', 'role' => 'administrator'], ['name' => 'required']);
 		$this->assertSame(['name' => 'An'], $data);
 	}
 
 	public function test_nested_and_wildcard(): void {
 		$data      = ['items' => [['name' => 'a'], ['name' => '']]];
-		$validator = (new Factory())->make($data, ['items.*.name' => 'required']);
+		$validator = Funcs::validation()->make($data, ['items.*.name' => 'required']);
 		$this->assertSame(['items.1.name'], $validator->errors()->keys());
 	}
 
 	public function test_closure_custom_message_and_extension(): void {
-		$factory = new Factory();
+		$factory = Funcs::validation();
 		$factory->extend('even', fn($attribute, $value) => $value % 2 === 0, ':attribute phải là số chẵn.');
 
 		$errors = $factory->make(['a' => 3, 'b' => 'x', 'c' => ''], [
@@ -71,7 +71,7 @@ class ValidatorTest extends TestCase {
 
 	public function test_exception_and_unknown_rule(): void {
 		try {
-			(new Factory())->validate([], ['f' => 'required']);
+			Funcs::validation()->validate([], ['f' => 'required']);
 			$this->fail();
 		}
 		catch (ValidationException $e) {
@@ -80,7 +80,7 @@ class ValidatorTest extends TestCase {
 		}
 
 		$this->expectException(\BadMethodCallException::class);
-		(new Factory())->validate(['f' => 'x'], ['f' => 'khong_ton_tai']);
+		Funcs::validation()->validate(['f' => 'x'], ['f' => 'khong_ton_tai']);
 	}
 
 }

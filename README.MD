@@ -65,6 +65,9 @@ npm run mix-production
 That's it, you've completed setting up a new plugin project based on WPSP.
 
 Go to the Plugins menu in `/wp-admin` to activate your: `My New Plugin` plugin.
+## Need more features?
+
+When your plugin needs queues, events, Eloquent, mail... you can move it from `wpsp-core-lite` to `wpsp-core`, which includes the whole Laravel framework. See [UPGRADE.md](UPGRADE.md).
 ___
 Docs: https://docs.oceancodex.com/tai-lieu/wpsp-lite-wordpress-starter-plugin
 
