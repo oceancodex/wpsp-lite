@@ -7,11 +7,11 @@
 
 Before creating your first **WPSP** project, make sure you have the following applications installed on your local computer:
 
-- PHP: **^8.2**
-- PHP CLI: **^8.2**
+- PHP: **^8.3**
+- PHP CLI: **^8.3**
 - Composer
 - Nodejs
-- A WordPress website running on version **6.1 or higher**
+- A WordPress website running on version **6.4 or higher**
 
 > [!CAUTION]
 > Please pay attention to whether the PHP version and PHP CLI running are suitable for the project WPSP will develop or not?!
@@ -19,7 +19,7 @@ Before creating your first **WPSP** project, make sure you have the following ap
 After installing the above applications, go to the directory: `/wp-content/plugins` of the WordPress website to initialize a new WPSP project via the following Composer command:
 
 ```
-composer create-project oceancodex/wpsp my-new-plugin
+composer create-project oceancodex/wpsp-lite my-new-plugin
 ```
 
 The plugin project with the folder name `my-new-plugin` will be initialized and the dependencies will be downloaded.
