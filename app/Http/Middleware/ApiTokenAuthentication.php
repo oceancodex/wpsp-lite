@@ -4,6 +4,7 @@ namespace WPSPLITE\App\Http\Middleware;
 
 use Closure;
 use WPSPCORELITE\App\Http\Request;
+use WPSPLITE\App\Widen\Support\Facades\Auth;
 use WPSPLITE\Funcs;
 
 /**
@@ -13,7 +14,7 @@ use WPSPLITE\Funcs;
 class ApiTokenAuthentication {
 
 	public function handle(Request $request, Closure $next, $args = []) {
-		$user = Funcs::apiToken()->find(Funcs::getBearerToken());
+		$user = Auth::apiToken()->find(Funcs::getBearerToken());
 
 		if (!$user) {
 			return false;

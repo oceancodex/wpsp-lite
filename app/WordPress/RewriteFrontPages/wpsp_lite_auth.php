@@ -4,6 +4,7 @@ namespace WPSPLITE\App\WordPress\RewriteFrontPages;
 
 use WPSPCORELITE\App\Http\Request;
 use WPSPCORELITE\App\WordPress\RewriteFrontPages\BaseRewriteFrontPage;
+use WPSPLITE\App\Widen\Support\Facades\Auth;
 use WPSPLITE\App\Widen\Traits\InstancesTrait;
 use WPSPLITE\Funcs;
 
@@ -55,7 +56,7 @@ class wpsp_lite_auth extends BaseRewriteFrontPage {
 			exit;
 		}
 
-		$verification = Funcs::emailVerification();
+		$verification = Auth::emailVerification();
 		$notice       = Funcs::route('RewriteFrontPages', 'wpsp_lite_verification.notice', true);
 
 		if ($verification->isVerified($user)) {
@@ -72,7 +73,7 @@ class wpsp_lite_auth extends BaseRewriteFrontPage {
 		@http_response_code(200);
 		echo Funcs::view('auth.verify-email', [
 			'resend'   => $request->boolean('resend'),
-			'verified' => Funcs::emailVerification()->isVerified($request->user()),
+			'verified' => Auth::emailVerification()->isVerified($request->user()),
 		]);
 		exit;
 	}
@@ -82,7 +83,7 @@ class wpsp_lite_auth extends BaseRewriteFrontPage {
 	 */
 	public function verify(Request $request, $id, $hash) {
 		$user     = get_userdata(absint($id));
-		$verified = $user && Funcs::emailVerification()->verify($user, (string)$hash, $request->integer('expires'));
+		$verified = $user && Auth::emailVerification()->verify($user, (string)$hash, $request->integer('expires'));
 
 		if (!$verified) {
 			wp_safe_redirect(add_query_arg('auth', 'verify-failed', Funcs::route('RewriteFrontPages', 'wpsp_lite_verification.notice', true)));

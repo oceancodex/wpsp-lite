@@ -4,6 +4,7 @@ namespace WPSPLITE\App\WordPress\ListTables;
 
 use WPSPLITE\App\Services\TestService;
 use WPSPLITE\App\Widen\Support\Facades\Cache;
+use WPSPLITE\App\Widen\Support\Facades\WPRoles;
 use WPSPLITE\App\Widen\Traits\InstancesTrait;
 use WPSPLITE\Funcs;
 use WPSPCORELITE\App\WordPress\ListTables\BaseListTable;
@@ -189,7 +190,7 @@ class Roles extends BaseListTable {
 			$errors = [];
 			foreach ($this->selectedNames() as $name) {
 				try {
-					Funcs::roles()->deleteRole($name);
+					WPRoles::roles()->deleteRole($name);
 				}
 				catch (\InvalidArgumentException $e) {
 					$errors[] = $e->getMessage();
@@ -290,7 +291,7 @@ class Roles extends BaseListTable {
 	 * Truy vấn database và trả về danh sách dữ liệu cho bảng.
 	 */
 	public function get_data() {
-		[$items, $this->total_items] = $this->paginateRows(Funcs::roles()->roles(), [
+		[$items, $this->total_items] = $this->paginateRows(WPRoles::roles()->roles(), [
 			'search'         => $this->search,
 			'search_columns' => ['name', 'display_name'],
 			'orderby'        => $this->orderby,

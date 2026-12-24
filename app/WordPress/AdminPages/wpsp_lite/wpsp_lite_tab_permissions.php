@@ -5,6 +5,7 @@ namespace WPSPLITE\App\WordPress\AdminPages\wpsp_lite;
 use WPSPCORELITE\App\Http\Request;
 use WPSPCORELITE\App\WordPress\AdminPages\BaseAdminPage;
 use WPSPLITE\App\Models\ActivityLogModel;
+use WPSPLITE\App\Widen\Support\Facades\WPRoles;
 use WPSPLITE\App\Widen\Traits\InstancesTrait;
 use WPSPLITE\Funcs;
 
@@ -188,7 +189,7 @@ class wpsp_lite_tab_permissions extends BaseAdminPage {
 		$url  = Funcs::route('AdminPages', 'wpsp_lite.permissions.index', true);
 
 		try {
-			Funcs::roles()->createCapability($data['name'], $data['role']);
+			WPRoles::roles()->createCapability($data['name'], $data['role']);
 		}
 		catch (\InvalidArgumentException $e) {
 			$this->redirectWith($url, ['action' => 'create', 'error' => $e->getMessage()]);

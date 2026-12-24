@@ -7,6 +7,7 @@ use WPSPLITE\App\Http\Controllers\ApisController;
 use WPSPLITE\App\Http\Middleware\ApiTokenAuthentication;
 use WPSPLITE\App\Http\Middleware\EnsureEmailIsVerified;
 use WPSPLITE\App\Http\Middleware\PreventRequestForgery;
+use WPSPLITE\App\Widen\Support\Facades\Auth;
 use WPSPLITE\Funcs;
 use WPSPLITE\Tests\TestCase;
 
@@ -47,7 +48,7 @@ class AuthTest extends TestCase {
 
 			$user = get_user_by('login', $name);
 			$this->assertSame([get_option('default_role')], $user->roles);
-			$this->assertFalse(Funcs::emailVerification()->isVerified($user));
+			$this->assertFalse(Auth::emailVerification()->isVerified($user));
 			$this->assertStringContainsString('/wpsp-lite-verification/email/verify/' . $user->ID . '/', end($this->mails)['message']);
 
 			$this->expectException(ValidationException::class);
@@ -81,7 +82,7 @@ class AuthTest extends TestCase {
 
 	public function test_email_verification(): void {
 		$user   = $this->makeUser();
-		$verify = Funcs::emailVerification();
+		$verify = Auth::emailVerification();
 
 		$this->assertSame(1, preg_match('#/verify/(\d+)/([a-f0-9]{64})/?\?expires=(\d+)$#', $verify->url($user->wpUser()), $m), $verify->url($user->wpUser()));
 		$this->assertFalse($verify->verify($user->wpUser(), $m[2], (int)$m[3] + 1), 'Đổi hạn dùng phải làm sai chữ ký.');
@@ -111,12 +112,12 @@ class AuthTest extends TestCase {
 		$this->assertSame(403, $csrf->handle($valid, $next)->get_status());
 
 		// API token.
-		$token = Funcs::apiToken()->issue($user->wpUser());
-		$this->assertSame($user->id, Funcs::apiToken()->find($token)?->ID);
-		$this->assertNull(Funcs::apiToken()->find('12345678'));
-		$this->assertNull(Funcs::apiToken()->find($user->id . '|' . str_repeat('0', 64)));
-		Funcs::apiToken()->issue($user->wpUser());
-		$this->assertNull(Funcs::apiToken()->find($token), 'Token cũ phải mất hiệu lực.');
+		$token = Auth::apiToken()->issue($user->wpUser());
+		$this->assertSame($user->id, Auth::apiToken()->find($token)?->ID);
+		$this->assertNull(Auth::apiToken()->find('12345678'));
+		$this->assertNull(Auth::apiToken()->find($user->id . '|' . str_repeat('0', 64)));
+		Auth::apiToken()->issue($user->wpUser());
+		$this->assertNull(Auth::apiToken()->find($token), 'Token cũ phải mất hiệu lực.');
 		$this->assertFalse((new ApiTokenAuthentication())->handle($this->jsonRequest([]), $next));
 	}
 

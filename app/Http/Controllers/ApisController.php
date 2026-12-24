@@ -6,6 +6,7 @@ use WPSPCORELITE\App\Http\Controllers\BaseController;
 use WPSPCORELITE\App\Http\Request;
 use WPSPLITE\App\Models\ActivityLogModel;
 use WPSPLITE\App\Models\UsersModel;
+use WPSPLITE\App\Widen\Support\Facades\Auth;
 use WPSPLITE\App\Widen\Support\Facades\RateLimiter;
 use WPSPLITE\App\Widen\Traits\InstancesTrait;
 use WPSPLITE\Funcs;
@@ -88,7 +89,7 @@ class ApisController extends BaseController {
 
 		do_action('wpsp_lite_user_registered', $user->wpUser());
 
-		Funcs::emailVerification()->send($user->wpUser());
+		Auth::emailVerification()->send($user->wpUser());
 		Funcs::auth()->login($user->wpUser());
 		ActivityLogModel::record('auth', 'Đăng ký tài khoản: ' . $user->login);
 
@@ -108,7 +109,7 @@ class ApisController extends BaseController {
 	public function forgotPassword(Request $request) {
 		$data = $request->validate(['email' => 'required|email']);
 
-		Funcs::passwords()->sendResetLink($data['email']);
+		Auth::passwords()->sendResetLink($data['email']);
 
 		// Luôn trả cùng một kết quả, để không lộ email nào có tài khoản.
 		return $this->respond(true, null, 'reset-link-sent', 200, $this->authUrl('forgot_password'));
@@ -121,7 +122,7 @@ class ApisController extends BaseController {
 			'password' => 'required|string|min:8|max:4096|confirmed',
 		]);
 
-		if (!Funcs::passwords()->reset($data['email'], $data['token'], $data['password'])) {
+		if (!Auth::passwords()->reset($data['email'], $data['token'], $data['password'])) {
 			return $this->respond(false, null, 'reset-password-failed', 422, $this->authUrl('forgot_password'));
 		}
 
@@ -147,11 +148,11 @@ class ApisController extends BaseController {
 			return $this->json(false, null, 'Invalid credentials', 422);
 		}
 
-		if (Funcs::apiToken()->exists($user) && !$request->boolean('refresh')) {
+		if (Auth::apiToken()->exists($user) && !$request->boolean('refresh')) {
 			return $this->json(false, null, 'API token already exists. Send "refresh=1" to issue a new token (the old one will be revoked).', 409);
 		}
 
-		return $this->json(true, ['token_type' => 'Bearer', 'api_token' => Funcs::apiToken()->issue($user)], 'API token issued');
+		return $this->json(true, ['token_type' => 'Bearer', 'api_token' => Auth::apiToken()->issue($user)], 'API token issued');
 	}
 
 	/** User hiện tại, dùng được với cả cookie + nonce lẫn API token. */

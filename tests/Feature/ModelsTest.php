@@ -4,6 +4,7 @@ namespace WPSPLITE\Tests\Feature;
 
 use WPSPLITE\App\Models\SettingsModel;
 use WPSPLITE\App\Models\UsersModel;
+use WPSPLITE\App\Widen\Support\Facades\WPRoles;
 use WPSPLITE\Funcs;
 use WPSPLITE\Tests\TestCase;
 
@@ -55,7 +56,7 @@ class ModelsTest extends TestCase {
 	}
 
 	public function test_custom_roles_and_capabilities(): void {
-		$roles = Funcs::roles();
+		$roles = WPRoles::roles();
 		$roles->createRole('wpsp_test_role', 'Test');
 		$roles->createCapability('wpsp_test_cap', 'wpsp_test_role');
 

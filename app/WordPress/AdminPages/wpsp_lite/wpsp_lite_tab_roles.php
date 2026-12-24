@@ -199,7 +199,7 @@ class wpsp_lite_tab_roles extends BaseAdminPage {
 		$url  = Funcs::route('AdminPages', 'wpsp_lite.roles.index', true);
 
 		try {
-			Funcs::roles()->createRole($data['name'], sanitize_text_field($data['display_name']));
+			WPRoles::roles()->createRole($data['name'], sanitize_text_field($data['display_name']));
 		}
 		catch (\InvalidArgumentException $e) {
 			$this->redirectWith($url, ['action' => 'create', 'error' => $e->getMessage()]);

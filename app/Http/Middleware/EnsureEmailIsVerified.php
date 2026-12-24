@@ -4,6 +4,7 @@ namespace WPSPLITE\App\Http\Middleware;
 
 use Closure;
 use WPSPCORELITE\App\Http\Request;
+use WPSPLITE\App\Widen\Support\Facades\Auth;
 use WPSPLITE\Funcs;
 
 /**
@@ -12,7 +13,7 @@ use WPSPLITE\Funcs;
 class EnsureEmailIsVerified {
 
 	public function handle(Request $request, Closure $next, $args = []) {
-		if (Funcs::emailVerification()->isVerified($request->user())) {
+		if (Auth::emailVerification()->isVerified($request->user())) {
 			return $next($request);
 		}
 
