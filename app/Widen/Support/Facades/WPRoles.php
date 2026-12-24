@@ -33,4 +33,13 @@ class WPRoles extends WPRolesCore {
 		return static::$instance;
 	}
 
+	/*
+	 *
+	 */
+
+	/** Quản lý vai trò / quyền do người dùng tạo trong tab Roles và Permissions. */
+	public static function roles(): \WPSPCORELITE\App\WordPress\WPRoles\RoleManager {
+		return new \WPSPCORELITE\App\WordPress\WPRoles\RoleManager(static::instance()->_getAppShortName());
+	}
+
 }
