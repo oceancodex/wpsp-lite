@@ -16,7 +16,7 @@ class UserMetaBoxes {
 
 	public function user_meta_boxes() {
 //		Route::name('wpsp_lite_user_meta_boxes.')->prefix('wpsp-lite-user-meta-boxes')->group(function() {
-			Route::user_meta_box('custom_user_meta_box', [custom_user_meta_box::class, 'index']);
+			Route::user_meta_box('wpsp_lite_custom_user_meta_box', [custom_user_meta_box::class, 'index']);
 //		});
 	}
 

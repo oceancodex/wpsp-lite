@@ -34,7 +34,7 @@
 
                     <div class="inside">
                         <?php
-                            echo do_shortcode('[custom_shortcode]');
+                            echo do_shortcode('[wpsp_lite_custom_shortcode]');
 ?>
                     </div>
 

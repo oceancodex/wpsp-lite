@@ -59,7 +59,7 @@ class wpsp_lite_rewrite extends BaseRewriteFrontPage {
 
 		echo 'Rewrite front page for path: ' . $this->path . '<br/><br/>';
 
-//		remove_shortcode('rewrite_front_page_content');
+//		remove_shortcode('wpsp_lite_rewrite_front_page_content');
 //		echo Funcs::view('rewrite-front-pages.wpsp')->render();
 	}
 

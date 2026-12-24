@@ -10,7 +10,7 @@ class front_page_demo extends BaseFrontPage {
 
 	use InstancesTrait;
 
-	public $path = 'front-page-demo';
+	public $path = 'wpsp-lite-front-page-demo';
 
 	/*
 	 *

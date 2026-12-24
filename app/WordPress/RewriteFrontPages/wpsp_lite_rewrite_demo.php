@@ -41,7 +41,7 @@ class wpsp_lite_rewrite_demo extends BaseRewriteFrontPage {
 
 	public function customProperties(TestService $testService) {
 //		echo '<pre style="background:white;z-index:9999;position:relative">'; print_r($testService->test()); echo '</pre>';
-//		$this->path = 'rewrite-demo-2\/([\S\s]*)\/([\S\s]*)\/?$';
+//		$this->path = 'wpsp-lite-rewrite-demo-2\/([\S\s]*)\/([\S\s]*)\/?$';
 	}
 
 	/*
@@ -51,8 +51,8 @@ class wpsp_lite_rewrite_demo extends BaseRewriteFrontPage {
 	public function index(Request $request, TestService $testService, $group1 = null, $group2 = null, $endpoint = null, $queries = null, $slug = null) {
 		echo '<pre style="background: white; z-index: 9999; position: relative;">'; print_r('Auto fallback user resolver to WP User: ' . ($request->user()?->user_login ?: $request->user()?->email)); echo '</pre>';
 		echo '<pre style="background: white; z-index: 9999; position: relative;">'; print_r('Auto property: ' . $this->testService->subTestService->subTest()); echo '</pre>';
-		echo 'Shortcode [custom_shortcode]: ' . do_shortcode('[custom_shortcode]');
-		echo Funcs::route('RewriteFrontPages', 'rewrite-demo.index', ['endpoint' => 'abc', 'slug' => 'abc', 'queries' => 'a=b&c=d'], true, false);
+		echo 'Shortcode [wpsp_lite_custom_shortcode]: ' . do_shortcode('[wpsp_lite_custom_shortcode]');
+		echo Funcs::route('RewriteFrontPages', 'wpsp_lite_rewrite_demo.index', ['endpoint' => 'abc', 'slug' => 'abc', 'queries' => 'a=b&c=d'], true, false);
 		echo '<pre style="background:white;z-index:9999;position:relative">'; print_r('Group 1: ' . $group1); echo '</pre>';
 		echo '<pre style="background:white;z-index:9999;position:relative">'; print_r('Group 2: ' . $group2); echo '</pre>';
 		echo '<pre style="background:white;z-index:9999;position:relative">'; print_r($testService->subTestService->subTest()); echo '</pre>';
@@ -80,7 +80,7 @@ class wpsp_lite_rewrite_demo extends BaseRewriteFrontPage {
 
 		echo 'Rewrite front page for path: ' . $this->path . '<br/><br/>';
 
-//		remove_shortcode('rewrite_front_page_content');
+//		remove_shortcode('wpsp_lite_rewrite_front_page_content');
 //		echo Funcs::view('rewrite-front-pages.wpsp')->render();
 	}
 
@@ -106,7 +106,7 @@ class wpsp_lite_rewrite_demo extends BaseRewriteFrontPage {
 		}, 10, 2);
 
 		add_filter('wpseo_canonical', function($canonical) {
-			return Funcs::route('RewriteFrontPages', 'rewrite-demo.index', null, true, false);
+			return Funcs::route('RewriteFrontPages', 'wpsp_lite_rewrite_demo.index', null, true, false);
 		});
 
 		add_filter('pre_get_document_title', function($title) {
@@ -130,7 +130,7 @@ class wpsp_lite_rewrite_demo extends BaseRewriteFrontPage {
 		});
 
 		add_filter('wpseo_opengraph_url', function($url) {
-			return Funcs::route('RewriteFrontPages', 'rewrite-demo.index', null, true, false);
+			return Funcs::route('RewriteFrontPages', 'wpsp_lite_rewrite_demo.index', null, true, false);
 		});
 
 		add_filter('wpseo_schema_breadcrumb', function($entity) {
@@ -139,7 +139,7 @@ class wpsp_lite_rewrite_demo extends BaseRewriteFrontPage {
 				'@type' => 'ListItem',
 				'position' => 2,
 				'name' => 'Rewrite front page for path: ' . $this->path,
-				'item' => Funcs::route('RewriteFrontPages', 'rewrite-demo.index', null, true, false),
+				'item' => Funcs::route('RewriteFrontPages', 'wpsp_lite_rewrite_demo.index', null, true, false),
 			];
 			$entity['itemListElement'][2] = [
 				'@type' => 'ListItem',

@@ -5,7 +5,7 @@
 <?php $this->endSection(); ?>
 
 <?php $this->section('content'); ?>
-    <?php if (isset($requestParams['custom_user_meta_box-tab']) && $requestParams['custom_user_meta_box-tab'] == 'tab-2'): ?>
+    <?php if (isset($requestParams['wpsp_lite_custom_user_meta_box-tab']) && $requestParams['wpsp_lite_custom_user_meta_box-tab'] == 'tab-2'): ?>
         <?php echo $this->include('user-meta-boxes.custom_user_meta_box.tab-2'); ?>
     <?php else: ?>
         <?php echo $this->include('user-meta-boxes.custom_user_meta_box.tab-1'); ?>

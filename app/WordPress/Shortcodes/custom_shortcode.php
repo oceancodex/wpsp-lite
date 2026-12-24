@@ -18,7 +18,7 @@ class custom_shortcode extends BaseShortcode {
 	 */
 
 	public function customProperties() {
-//		$this->shortcode = 'custom_shortcode';
+//		$this->shortcode = 'wpsp_lite_custom_shortcode';
 	}
 
 	/*

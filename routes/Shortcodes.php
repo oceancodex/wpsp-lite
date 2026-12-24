@@ -18,8 +18,8 @@ class Shortcodes {
 
 	public function shortcodes() {
 		Route::shortcode('wpsp_lite_content', [wpsp_lite_content::class, 'index']);
-		Route::shortcode('rewrite_front_page_content', [rewrite_front_page_content::class, 'index']);
-		Route::shortcode('custom_shortcode', [custom_shortcode::class, 'index']);
+		Route::shortcode('wpsp_lite_rewrite_front_page_content', [rewrite_front_page_content::class, 'index']);
+		Route::shortcode('wpsp_lite_custom_shortcode', [custom_shortcode::class, 'index']);
 	}
 
 	/*

@@ -25,7 +25,7 @@ class Schedules {
 	 */
 
 	public function intervals() {
-		Route::interval('everyMinute', 60, 'Every minute');
+		Route::interval('wpsp_lite_every_minute', 60, 'Every minute');
 	}
 
 	/*

@@ -1,6 +1,6 @@
 <div class="input-group mt-2">
-    <label for="phone">
+    <label for="wpsp_lite_phone">
         Phone:
-        <input type="text" id="phone" name="phone" class="w-100 mt-1" value="<?php echo esc_attr(get_user_meta($user->ID, 'phone', true)); ?>"/>
+        <input type="text" id="wpsp_lite_phone" name="wpsp_lite_phone" class="w-100 mt-1" value="<?php echo esc_attr(get_user_meta($user->ID, 'wpsp_lite_phone', true)); ?>"/>
     </label>
 </div>

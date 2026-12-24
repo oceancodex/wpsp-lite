@@ -17,8 +17,8 @@ class TaxonomyColumns {
 
 	public function taxonomy_columns() {
 //		Route::name('wpsp_lite_taxonomy_columns.')->prefix('wpsp-lite-taxonomy-columns')->group(function() {
-			Route::column('custom_column', [custom_column::class, 'index']);
-			Route::column('custom_column_view', [custom_column_view::class, 'index']);
+			Route::column('wpsp_lite_custom_column', [custom_column::class, 'index']);
+			Route::column('wpsp_lite_custom_column_view', [custom_column_view::class, 'index']);
 //		});
 	}
 
