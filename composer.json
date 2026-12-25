@@ -80,6 +80,7 @@
 		"pre-package-uninstall": []
 	},
 	"config": {
+		"platform-check": false,
 		"sort-packages": true,
 		"optimize-autoloader": true,
 		"apcu-autoloader": true,
