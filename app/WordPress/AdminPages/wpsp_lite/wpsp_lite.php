@@ -151,6 +151,11 @@ class wpsp_lite extends BaseAdminPage {
 //		$this->page_title  = ($this->currentTab ? Funcs::trans('messages.' . $this->currentTab) : Funcs::trans('messages.dashboard')) . ' - ' . Funcs::config('app.name');
 //		$this->page_title  = $this->testService->subTestService->exampleService->example();
 
+		// Class này được khởi tạo ở mọi trang admin → bỏ qua "tab" của trang thuộc plugin khác.
+		if ($this->currentPage && $this->currentPage != 'wpsp_lite') {
+			return;
+		}
+
 		if ($this->currentTab == 'settings') {
 			$tabSettings = App::make(wpsp_lite_tab_settings::class);
 			$this->admin_page_meta_boxes = $tabSettings->getSortedAdminPageMetaBoxes();
