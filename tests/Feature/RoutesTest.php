@@ -25,6 +25,21 @@ class RoutesTest extends TestCase {
 		$this->assertSame($first, (new \ReflectionMethod(BaseRewriteFrontPage::class, 'requestPathCandidates'))->invoke($page, $route, $uri)[0]);
 	}
 
+	/** WordPress cài trong thư mục con (https://site.com/blog) hoặc multisite dạng thư mục. */
+	public function test_subdirectory_is_removed_from_request_uri(): void {
+		$home = static fn() => 'https://site.com/blog';
+		add_filter('home_url', $home);
+
+		try {
+			foreach (['/blog/login?a=1' => '/login?a=1', '/blog/' => '/', '/blog?a=1' => '/?a=1', '/blog-moi/login' => '/blog-moi/login', '/login' => '/login'] as $uri => $expected) {
+				$this->assertSame($expected, Funcs::instance()->_stripHomePath($uri));
+			}
+		}
+		finally {
+			remove_filter('home_url', $home);
+		}
+	}
+
 	public function test_named_routes_used_by_views_exist(): void {
 		foreach (['login', 'register', 'forgot_password', 'reset_password', 'logout', 'nonce'] as $name) {
 			$this->assertStringContainsString('/wpsp_lite/v1/auth/', Funcs::route('Apis', 'auth.' . $name, true));

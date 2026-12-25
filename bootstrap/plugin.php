@@ -3,6 +3,7 @@
 use WPSPLITE\App\Widen\Integrations\Integration;
 use WPSPLITE\App\Widen\Routes\RouteManager;
 use WPSPLITE\App\Widen\Routes\RouteMap;
+use WPSPLITE\App\WordPress\Deactivation\Deactivation;
 use WPSPLITE\WPSP;
 use WPSPLITE\Routes\Actions;
 use WPSPLITE\Routes\AdminBarMenus;
@@ -48,6 +49,12 @@ define('WPSP_LITE_PLUGIN_START', microtime(true));
  * Tích hợp.
  */
 Integration::instance()->register();
+
+/**
+ * Hộp thoại khi ngừng kích hoạt: hỏi lý do, giữ hay xoá dữ liệu.
+ * Phải gọi ngay tại đây, không đặt trong hook "init" (xem BaseDeactivation::init()).
+ */
+Deactivation::instance()->init();
 
 /**
  * ---

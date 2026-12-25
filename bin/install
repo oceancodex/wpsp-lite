@@ -256,7 +256,7 @@ echo "\n";
 /**
  * Đổi tên của bản mẫu trong nội dung file, rồi đổi tên file và thư mục.
  */
-$filePaths = array_map(fn($file) => __DIR__ . '/../' . $file, ['ArtisanHelpers.php', 'artisan', 'ide.json', 'package.json', 'mix-manifest.json']);
+$filePaths = array_map(fn($file) => __DIR__ . '/../' . $file, ['ArtisanHelpers.php', 'uninstall.php', 'artisan', 'ide.json', 'package.json', 'mix-manifest.json']);
 foreach ($templateDirs as $templateDir) {
 	$filePaths = array_merge($filePaths, is_dir(__DIR__ . "/../$templateDir") ? getDirContents(__DIR__ . "/../$templateDir") : []);
 }
