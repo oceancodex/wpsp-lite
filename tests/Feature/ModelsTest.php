@@ -11,15 +11,15 @@ use WPSPLITE\Tests\TestCase;
 class ModelsTest extends TestCase {
 
 	public function test_settings_crud(): void {
-		$first  = SettingsModel::create(['key' => 't_a', 'value' => 'C:\\path "x"']);
-		$second = SettingsModel::create(['key' => 't_b', 'value' => '2', 'id' => 999]);
+		$first  = SettingsModel::create(['key' => 'crud-test-a', 'value' => 'C:\\path "x"']);
+		$second = SettingsModel::create(['key' => 'crud-test-b', 'value' => '2', 'id' => 999]);
 
 		$this->assertNotSame(999, $second->id);
 		$this->assertSame('C:\\path "x"', SettingsModel::find($first->id)->value);
-		$this->assertSame(2, SettingsModel::where('key', 'like', 't_%')->count());
+		$this->assertSame(2, SettingsModel::where('key', 'like', 'crud-test-%')->count());
 
-		SettingsModel::updateOrCreate(['key' => 't_a'], ['value' => 'mới']);
-		$this->assertSame('mới', SettingsModel::value('t_a'));
+		SettingsModel::updateOrCreate(['key' => 'crud-test-a'], ['value' => 'mới']);
+		$this->assertSame('mới', SettingsModel::value('crud-test-a'));
 
 		$this->assertSame(1, SettingsModel::query()->whereIn('id', [$first->id])->delete());
 		$this->assertNull(SettingsModel::find($first->id));

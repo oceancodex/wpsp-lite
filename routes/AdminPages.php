@@ -36,22 +36,6 @@ class AdminPages {
 	 */
 
 	public function admin_pages() {
-		// Custom admin menu page with closure function
-//		Route::middleware([
-//			'relation' => 'OR',
-//			EditorCapability::class,
-//			AdministratorCapability::class
-//		])->get('wpsp2', function(
-//			$page_title = 'WPSP2',
-//			$menu_title = 'WPSP2',
-//			$capability = 'administrator',
-//			$menu_slug = 'wpsp2',
-//			$icon_url = null,
-//			$position = null
-//		) {
-//			echo '<h1>Custom admin menu page "wpsp2" with closure function!</h1>';
-//		});
-
 		// Admin menu pages with class instances.
 		Route::name('wpsp_lite.')->middleware([
 			'relation' => 'OR',
@@ -140,38 +124,12 @@ class AdminPages {
 		 */
 		Route::post('wpsp_lite_custom&edit=(?P<user>\d+)(?P<n>&?)(?P<queries>.*)', [wpsp_lite_custom::class, 'create'], ['force_init' => true, 'force_init_slug' => 'wpsp_lite_custom', 'callback_function' => 'index'])->name('wpsp_lite_custom');
 
-		// Custom sub admin menu page with closure function
+		// Nested route groups. Admin pages must use a class, closures are not supported here.
 //		Route::name('wpsp3.')->middleware(null)->group(function() {
 //			Route::name('wpsp3-child.')->middleware([])->group(function() {
 //				Route::get('wpsp3-child', [wpsp_lite_child_example::class, 'index'])->name('main');
-//				Route::get('wpsp3-last-child', function(
-//					$is_submenu_page = true,
-//					$parent_slug = 'wpsp2',
-//					$page_title = 'WPSP3 Last child',
-//					$menu_title = 'WPSP3 Last child',
-//					$capability = 'administrator',
-//					$menu_slug = 'wpsp3-last-child',
-//					$icon_url = null,
-//					$position = null
-//				) {
-//					echo '<h1>Custom admin sub menu page "wpsp3-last-child" with closure function!</h1>';
-//				})->name('wpsp3-last-child');
 //			});
 //		});
-
-		// Custom sub admin menu page with closure function
-//		Route::middleware(AdministratorCapability::class)->get('wpsp2-child', function(
-//			$is_submenu_page = true,
-//			$parent_slug = 'wpsp2',
-//			$page_title = 'WPSP2 Child',
-//			$menu_title = 'WPSP2 Child',
-//			$capability = 'administrator',
-//			$menu_slug = 'wpsp2-child',
-//			$icon_url = null,
-//			$position = null
-//		) {
-//			echo '<h1>Custom admin sub menu page "wpsp2-child" with closure function!</h1>';
-//		})->name('wpsp2-child');
 	}
 
 	/*
