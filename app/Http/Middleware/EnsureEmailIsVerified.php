@@ -44,13 +44,12 @@ class EnsureEmailIsVerified {
 			return false;
 		}
 
-		$regex = Funcs::instance()->_regexPath($route->fullPath);
-
 		if (is_admin()) {
-			return (bool)@preg_match('/[?&]page=' . $regex . '(&|$)/iu', $request->getRequestUri());
+			return Funcs::instance()->_matchRoutePath($route->fullPath, $request->getRequestUri());
 		}
 
-		$path = trim(explode('?', $request->getRequestUri(), 2)[0], '/');
+		$regex = Funcs::instance()->_regexPath($route->fullPath);
+		$path  = trim(explode('?', $request->getRequestUri(), 2)[0], '/');
 		return (bool)@preg_match('/^\/?' . $regex . '$/iu', $path) || (bool)@preg_match('/^\/?' . $regex . '$/iu', '/' . $path);
 	}
 

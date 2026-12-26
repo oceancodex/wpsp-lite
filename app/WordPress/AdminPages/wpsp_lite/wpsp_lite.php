@@ -293,7 +293,8 @@ class wpsp_lite extends BaseAdminPage {
 //		$name = Redis::get('user:1:name');
 //		dump($name);
 
-		$requestParams = $request->all();
+		// Chỉ lấy tham số trên URL: middleware của tab so theo URL, nên "tab" gửi trong form POST không được mở tab.
+		$requestParams = $request->query();
 		$menuSlug      = $this->menu_slug;
 
 		try {
