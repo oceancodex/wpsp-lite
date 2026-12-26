@@ -33,9 +33,10 @@ class EnsureEmailIsVerified {
 			wp_send_json(Funcs::response(false, null, 'Your email address is not verified.'), 403);
 		}
 
+		// Dùng nguyên URL trình duyệt đã gửi: getUri() thêm "/" sau tên tệp ("/wp-admin/admin.php/?page=..."), quay lại đó thì các link tương đối của wp-admin bị sai.
 		wp_safe_redirect($request->user()
 			? Funcs::route('RewriteFrontPages', 'wpsp_lite_verification.notice', true)
-			: wp_login_url($request->getUri()));
+			: wp_login_url($request->getSchemeAndHttpHost() . $request->getRequestUri()));
 		exit;
 	}
 

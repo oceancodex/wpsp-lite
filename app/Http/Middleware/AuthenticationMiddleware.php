@@ -47,8 +47,9 @@ class AuthenticationMiddleware {
 							wp_send_json(Funcs::response(false, null, 'Authentication false'), 403);
 						}
 						else {
+							// Dùng nguyên URL trình duyệt đã gửi: getUri() thêm "/" sau tên tệp ("/wp-admin/admin.php/?page=..."), quay lại đó thì các link tương đối của wp-admin bị sai.
 							// Phải exit: wp_redirect() trả về true, return true nghĩa là middleware cho qua.
-							wp_redirect(wp_login_url($request->getUri()));
+							wp_redirect(wp_login_url($request->getSchemeAndHttpHost() . $request->getRequestUri()));
 							exit;
 						}
 					}
@@ -62,8 +63,9 @@ class AuthenticationMiddleware {
 						wp_send_json(Funcs::response(false, null, 'Authentication false'), 403);
 					}
 					else {
+						// Dùng nguyên URL trình duyệt đã gửi: getUri() thêm "/" sau tên tệp ("/wp-admin/admin.php/?page=..."), quay lại đó thì các link tương đối của wp-admin bị sai.
 						// Phải exit: wp_redirect() trả về true, return true nghĩa là middleware cho qua.
-						wp_redirect(wp_login_url($request->getUri()));
+						wp_redirect(wp_login_url($request->getSchemeAndHttpHost() . $request->getRequestUri()));
 						exit;
 					}
 				}
