@@ -29,7 +29,7 @@ class EnsureEmailIsVerified {
 	}
 
 	protected function unverified(Request $request) {
-		if ($request->wantsJson()) {
+		if (Funcs::wantsJson()) {
 			wp_send_json(Funcs::response(false, null, 'Your email address is not verified.'), 403);
 		}
 

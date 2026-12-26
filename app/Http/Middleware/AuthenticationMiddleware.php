@@ -43,7 +43,7 @@ class AuthenticationMiddleware {
 				if ($relation == 'or') {
 					$isLastMiddleware = $this->isLastMiddleware(static::class, $currentBlockMiddleware);
 					if ($isLastMiddleware) {
-						if ($request->wantsJson()) {
+						if (Funcs::wantsJson()) {
 							wp_send_json(Funcs::response(false, null, 'Authentication false'), 403);
 						}
 						else {
@@ -58,7 +58,7 @@ class AuthenticationMiddleware {
 				 * Nếu relation là "AND" thì sẽ redirect ngay khi middleware này được thực thi.
 				 */
 				else {
-					if ($request->wantsJson()) {
+					if (Funcs::wantsJson()) {
 						wp_send_json(Funcs::response(false, null, 'Authentication false'), 403);
 					}
 					else {
