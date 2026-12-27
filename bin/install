@@ -245,13 +245,15 @@ echo "\n";
 //	exit(1);
 //}
 //if (file_exists($envDestination)) {
-//	fwrite(STDOUT, yellow("The .env file already exists. Skipped.\n"));
+//	fwrite(STDOUT, yellow("The .env file already exists. Your settings in it are kept.\n"));
 //}
-//if (!copy($envExample, $envDestination)) {
+//elseif (!copy($envExample, $envDestination)) {
 //	fwrite(STDERR, red("Failed to create .env file. Try again later!\n"));
 //	exit(1);
 //}
-//fwrite(STDOUT, green("The .env file created successfully.\n"));
+//else {
+//	fwrite(STDOUT, green("The .env file created successfully.\n"));
+//}
 
 /**
  * Đổi tên của bản mẫu trong nội dung file, rồi đổi tên file và thư mục.
