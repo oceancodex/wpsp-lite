@@ -26,6 +26,6 @@
 			   data-default_placeholder="File name"
 		/>
     </div>
-    <button class="button button-primary button-small button-upload" type="button" id="<?php echo esc_attr($button_id ?? ''); ?>">Chọn tệp tin</button>
-	<button class="button button-small button-remove" type="button">Xóa</button>
+    <button class="button button-primary button-small button-upload" type="button" id="<?php echo esc_attr($button_id ?? ''); ?>"><?php echo esc_html(wpsp_lite_trans('Choose a file', null, true)); ?></button>
+	<button class="button button-small button-remove" type="button"><?php echo esc_html(wpsp_lite_trans('Remove', null, true)); ?></button>
 </div>

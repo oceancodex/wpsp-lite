@@ -4,6 +4,7 @@ namespace WPSPLITE\App\Policies;
 
 use WPSPCORELITE\App\Auth\Access\HandlesAuthorization;
 use WPSPLITE\App\Models\UsersModel;
+use WPSPLITE\Funcs;
 
 /**
  * Gate tự tìm Policy này cho WPSPLITE\App\Models\UsersModel (Models → Policies + hậu tố Policy).
@@ -23,20 +24,20 @@ class UsersModelPolicy {
 	// index
 	public function viewAny(\WP_User $user) {
 //		return $this->allow();
-		return $this->deny('Bạn không có quyền xem danh sách users.');
+		return $this->deny(Funcs::trans('You are not allowed to list users.', null, true));
 	}
 
 	// show
 	public function view(\WP_User $user, $model = null) {
 //		return $this->allow();
-		return $this->deny('Bạn không có quyền xem user này.');
+		return $this->deny(Funcs::trans('You are not allowed to view this user.', null, true));
 	}
 
 	// create, store
 	public function create(\WP_User $user) {
 		return user_can($user, 'create_users')
 			? $this->allow()
-			: $this->deny('Bạn không có quyền tạo user.');
+			: $this->deny(Funcs::trans('You are not allowed to create users.', null, true));
 	}
 
 	// edit, update
@@ -49,14 +50,14 @@ class UsersModelPolicy {
 
 		return user_can($user, 'edit_users')
 			? $this->allow()
-			: $this->deny('Bạn không có quyền sửa user này.');
+			: $this->deny(Funcs::trans('You are not allowed to edit this user.', null, true));
 	}
 
 	// destroy
 	public function delete(\WP_User $user, $model = null) {
 		return user_can($user, 'delete_users')
 			? $this->allow()
-			: $this->deny('Bạn không có quyền xoá user này.');
+			: $this->deny(Funcs::trans('You are not allowed to delete this user.', null, true));
 	}
 
 	// forceDestroy

@@ -77,7 +77,52 @@ The plugin folder contains files that must not be downloadable, such as `.env` a
 location ~ ^/wp-content/plugins/my-new-plugin/(?!public/|resources/views/blocks/build/) {
 	deny all;
 }
+
+location ~ ^/wp-content/uploads/my-new-plugin/(?!app/public/) {
+	deny all;
+}
 ```
+
+The second rule protects the storage folder, see below. Its name is the short name of your project (`mnp` in the example above): replace `my-new-plugin` in this rule with it.
+
+### Data on your users' sites
+
+- **Files** are stored in `wp-content/uploads/<short name>` (uploads, logs, cache, sessions), because WordPress deletes the whole plugin folder on every update. To use another folder, change `storagePath()` in `WPSP.php`. On Apache and LiteSpeed the folder is protected by its own `.htaccess`; only `app/public` can be opened in a browser.
+- **Configuration:** `.env` belongs to the plugin folder, so an update replaces it with yours. Save the settings of a site in the database, not in `.env`.
+- **Uninstall:** files and data are deleted only if the user chose to delete the data when deactivating the plugin.
+
+### Package your plugin with PHP-Scoper
+
+Two plugins that ship different versions of the same package cannot run on the same site: PHP loads each class only once, so one of them breaks. [PHP-Scoper](https://github.com/humbug/php-scoper) solves this by giving every class in `vendor` a prefix of its own. The included `scoper.inc.php` is ready to use: the prefix list is built from your `vendor` folder, so you do not need to edit it when you add packages. WordPress, WooCommerce and other plugins keep their names.
+
+Install PHP-Scoper once, outside of your plugin:
+
+```
+composer global require humbug/php-scoper
+```
+
+Then, for every release, run these commands in the plugin folder:
+
+```
+composer install --no-dev --optimize-autoloader
+```
+
+```
+php -d memory_limit=-1 "$(composer global config bin-dir --absolute --quiet)/php-scoper" add-prefix --force
+```
+
+```
+composer dump-autoload --working-dir=../my-new-plugin-bundled --classmap-authoritative --no-dev --no-scripts
+```
+
+The result is in `wp-content/plugins/my-new-plugin-bundled`. Test it (activate it instead of the original plugin, never both), then rename the folder to `my-new-plugin` and zip it. Run `composer install` again to get your development packages back.
+
+- Development files, caches, logs and uploaded files are left out. Check that `config` contains nothing that your users must not see.
+- The packaged plugin needs at least the PHP version that Composer chose the packages for. To support PHP 8.3 while you develop on a newer version, run `composer config platform.php 8.3.0` and then `composer update` before you package.
+- Always run all three commands. Do not run `composer install` or `composer update` in the packaged folder.
+- Queued jobs and cached objects contain class names. Before you switch a website between the original and the packaged plugin, let the queue finish and clear the cache of the plugin.
+- In Blade views, write the full name of Laravel classes (`\Illuminate\Support\Str`) or import them with `@use`. Short aliases such as `Str::` are shared by the whole site.
+- In strings that are built from pieces, PHP-Scoper cannot always see a class name. If a class is not found in the packaged plugin, use `Example::class` instead of a string.
 
 ## Need more features?
 

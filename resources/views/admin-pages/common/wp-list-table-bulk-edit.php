@@ -20,7 +20,7 @@
 				<button class="button button-primary">
 					<?php echo htmlspecialchars($qe_save_button_label ?? 'Save changes', ENT_QUOTES, 'UTF-8'); ?>
 				</button>
-				<button type="button" class="button button-secondary cancelled">Hủy</button>
+				<button type="button" class="button button-secondary cancelled"><?php echo esc_html(wpsp_lite_trans('Cancel', null, true)); ?></button>
 			</div>
 		</div>
 	</div>

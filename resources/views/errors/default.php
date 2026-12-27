@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ERROR: <?php echo esc_html($code ?? 204); ?> - <?php echo esc_html($status ?? 'Lỗi không xác định'); ?></title>
+    <title>ERROR: <?php echo esc_html($code ?? 204); ?> - <?php echo esc_html($status ?? wpsp_lite_trans('Unknown error', null, true)); ?></title>
     <style>
 		:root {
 			--error-color: #dc3545;
@@ -92,12 +92,12 @@
 <body>
 
 <div class="error-container">
-    <h1>ERROR: <?php echo esc_html($code ?? 204); ?> - <?php echo esc_html($status ?? 'Lỗi không xác định'); ?></h1>
+    <h1>ERROR: <?php echo esc_html($code ?? 204); ?> - <?php echo esc_html($status ?? wpsp_lite_trans('Unknown error', null, true)); ?></h1>
     <p class="subtitle"><?php echo esc_html($message); ?></p>
 
     <?php echo $errorMessage ?? ''; ?>
 
-    <a href="javascript:history.back()" class="back-btn">← Quay lại</a>
+    <a href="javascript:history.back()" class="back-btn">← <?php echo esc_html(wpsp_lite_trans('Go back', null, true)); ?></a>
 </div>
 
 </body>

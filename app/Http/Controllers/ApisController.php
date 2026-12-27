@@ -72,7 +72,7 @@ class ApisController extends BaseController {
 		$data = $request->validate([
 			'name'     => ['required', 'string', 'max:60', 'unique:wp.users,user_login', function($attribute, $value, $fail) {
 				if (!validate_username($value)) {
-					$fail('Tên chứa ký tự không hợp lệ.');
+					$fail(Funcs::trans('The name contains invalid characters.', null, true));
 				}
 			}],
 			'email'    => 'required|email|max:100|unique:wp.users,user_email',

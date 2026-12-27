@@ -14,7 +14,10 @@ class VerifiedUserMiddleware extends EnsureEmailIsVerified {
 	protected function unverified(Request $request) {
 		$url = Funcs::route('RewriteFrontPages', 'wpsp_lite_verification.resend', true);
 
-		return new WP_HTTP_Response('Tài khoản của bạn chưa xác thực! Vui lòng xác thực tài khoản <a href="' . esc_url($url) . '">tại đây</a>.', 403);
+		return new WP_HTTP_Response(
+			Funcs::trans('Your account is not verified.', null, true) . ' <a href="' . esc_url($url) . '">' . Funcs::trans('Verify it now', null, true) . '</a>.',
+			403
+		);
 	}
 
 }

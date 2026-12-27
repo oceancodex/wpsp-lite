@@ -18,21 +18,21 @@
 
     <?php if (!empty($verified)): ?>
         <div class="form">
-            Địa chỉ email của bạn đã được xác thực. <a href="<?php echo esc_url(home_url('/')); ?>">Về trang chủ</a>.
+            <?php echo esc_html(wpsp_lite_trans('Your email address has been verified.', null, true)); ?> <a href="<?php echo esc_url(home_url('/')); ?>"><?php echo esc_html(wpsp_lite_trans('Back to the home page', null, true)); ?></a>.
         </div>
     <?php elseif (isset($resend) && $resend): ?>
         <div class="form" style="background: #fffed3;">
-            Một email chứa liên kết xác thực đã được gửi lại đến địa chỉ email của bạn! Vui lòng kiểm tra email và kích hoạt tài khoản.
+            <?php echo esc_html(wpsp_lite_trans('A new verification link has been sent to your email address. Please check your inbox and activate your account.', null, true)); ?>
         </div>
     <?php else: ?>
         <div class="form">
-            Chúng tôi đã gửi một liên kết xác thực đến địa chỉ email của bạn. Vui lòng kiểm tra email và kích hoạt tài khoản.
+            <?php echo esc_html(wpsp_lite_trans('We have sent a verification link to your email address. Please check your inbox and activate your account.', null, true)); ?>
         </div>
     <?php endif; ?>
 
     <?php if (empty($verified)): ?>
     <div class="login-callout">
-        Chưa nhận được email? <a href="<?php echo esc_url(wpsp_lite_route('RewriteFrontPages', 'wpsp_lite_verification.resend', true)); ?>">Gửi lại</a>.
+        <?php echo esc_html(wpsp_lite_trans('Did not receive the email?', null, true)); ?> <a href="<?php echo esc_url(wpsp_lite_route('RewriteFrontPages', 'wpsp_lite_verification.resend', true)); ?>"><?php echo esc_html(wpsp_lite_trans('Send again', null, true)); ?></a>.
     </div>
     <?php endif; ?>
 

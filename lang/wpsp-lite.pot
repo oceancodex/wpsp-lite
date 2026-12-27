@@ -107,3 +107,216 @@ msgstr ""
 
 msgid "Other reason"
 msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "You are not logged in or your session has expired."
+msgstr ""
+
+msgid "You do not have permission to access this resource."
+msgstr ""
+
+msgid "Category:"
+msgstr ""
+
+msgid "Bulk edit"
+msgstr ""
+
+msgid "Choose a file"
+msgstr ""
+
+msgid "Move down"
+msgstr ""
+
+msgid "Move up"
+msgstr ""
+
+msgid "You are not allowed to delete this user."
+msgstr ""
+
+msgid "You are not allowed to edit this user."
+msgstr ""
+
+msgid "You are not allowed to create users."
+msgstr ""
+
+msgid "You are not allowed to view this user."
+msgstr ""
+
+msgid "You are not allowed to list users."
+msgstr ""
+
+msgid "The name contains invalid characters."
+msgstr ""
+
+msgid "The request did not come from this website."
+msgstr ""
+
+msgid "Your session has expired. Reload the page and try again."
+msgstr ""
+
+msgid "The email could not be sent. Please try again later."
+msgstr ""
+
+msgid "This verification link is invalid or has expired. Please request a new one."
+msgstr ""
+
+msgid "You have logged out."
+msgstr ""
+
+msgid "Your password has been changed. Please log in with your new password."
+msgstr ""
+
+msgid "This password reset link is invalid or has expired. Please request a new one."
+msgstr ""
+
+msgid "If an account uses this email address, a password reset link has been sent to your inbox."
+msgstr ""
+
+msgid "Your account could not be created. Please try again."
+msgstr ""
+
+msgid "Registration is currently disabled on this website."
+msgstr ""
+
+msgid "Incorrect username or password."
+msgstr ""
+
+msgid "Send again"
+msgstr ""
+
+msgid "Did not receive the email?"
+msgstr ""
+
+msgid "We have sent a verification link to your email address. Please check your inbox and activate your account."
+msgstr ""
+
+msgid "A new verification link has been sent to your email address. Please check your inbox and activate your account."
+msgstr ""
+
+msgid "Back to the home page"
+msgstr ""
+
+msgid "Your email address has been verified."
+msgstr ""
+
+msgid "The application is in debug mode, so the details of the query are shown."
+msgstr ""
+
+msgid "Database query error"
+msgstr ""
+
+msgid "Data not found."
+msgstr ""
+
+msgid "Record not found"
+msgstr ""
+
+msgid "The requested record was not found."
+msgstr ""
+
+msgid "Invalid data"
+msgstr ""
+
+msgid "Unknown error"
+msgstr ""
+
+msgid "Time:"
+msgstr ""
+
+msgid "Error code:"
+msgstr ""
+
+msgid "Access denied"
+msgstr ""
+
+msgid "If you think this is a mistake, check your permissions or contact the administrator."
+msgstr ""
+
+msgid "You do not have permission to access this page, or the resource is restricted by the server."
+msgstr ""
+
+msgid "Unauthenticated"
+msgstr ""
+
+msgid "Go back"
+msgstr ""
+
+msgid "Back to the previous page"
+msgstr ""
+
+msgid "Home page"
+msgstr ""
+
+msgid "Log in again"
+msgstr ""
+
+msgid "If you have just logged out or your token has expired, log in again to access this resource."
+msgstr ""
+
+msgid "You are not logged in or your session has expired. Please log in again to continue."
+msgstr ""
+
+msgid "Your account is not verified."
+msgstr ""
+
+msgid "Verify it now"
+msgstr ""
+
+msgid "Move :name up"
+msgstr ""
+
+msgid "Move :name down"
+msgstr ""
+
+msgid "Toggle panel: :name"
+msgstr ""
+
+msgid "Block %1$s has not been built. Run %2$s in the plugin folder."
+msgstr ""
+
+msgid "Hello :name,"
+msgstr ""
+
+msgid "Verify your email address"
+msgstr ""
+
+msgid "Open this link to verify your email address:"
+msgstr ""
+
+msgid "The link expires in :minutes minutes. If you did not create an account, ignore this email."
+msgstr ""
+
+msgid "Someone has requested a password reset for your account at :site. If this was not you, ignore this email."
+msgstr ""
+
+msgid "Open this link to reset your password:"
+msgstr ""
+
+msgid "The role \":name\" already exists."
+msgstr ""
+
+msgid "The role \":name\" could not be created."
+msgstr ""
+
+msgid "Only roles created here can be deleted, not \":name\"."
+msgstr ""
+
+msgid "\":name\" is the default role of new members."
+msgstr ""
+
+msgid "The role \":name\" still has users. Move them to another role first."
+msgstr ""
+
+msgid "The capability \":name\" already exists."
+msgstr ""
+
+msgid "The role \":name\" does not exist."
+msgstr ""
+
+msgid "Only capabilities created here can be deleted, not \":name\"."
+msgstr ""
+
+msgid "The name must have 2-60 characters: lowercase letters, numbers, \"_\" or \"-\", starting with a letter."
+msgstr ""

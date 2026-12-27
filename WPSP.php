@@ -70,6 +70,14 @@ class WPSP extends \WPSPCORELITE\WPSP {
 	 *
 	 */
 
+	/**
+	 * Nơi lưu tệp tải lên, log, session...: wp-content/uploads/wpsp-lite.
+	 * Không để trong thư mục plugin, vì WordPress xoá cả thư mục plugin mỗi lần cập nhật.
+	 */
+	public function storagePath() {
+		return $this->uploadsStoragePath('wpsp-lite');
+	}
+
 //	public function afterSetPaths() {}
 
 //	public function afterBoostrap() {}
