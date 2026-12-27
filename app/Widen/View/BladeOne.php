@@ -10,6 +10,7 @@ namespace WPSPLITE\App\Widen\View;
 
 use WPSPLITE\App\Widen\Traits\InstancesTrait;
 use WPSPCORELITE\BaseInstances;
+use WPSPLITE\Funcs;
 
 /**
  * Wrapper cho eftec/bladeone, dùng giống Laravel:
@@ -400,7 +401,15 @@ class BladeOne extends BaseInstances {
 
 	protected function getCachePath() {
 		if (!$this->cachePath) {
-			$this->cachePath = rtrim($this->mainPath, '/\\') . '/storage/framework/views';
+			$path = rtrim($this->mainPath, '/\\') . '/storage/framework/views';
+			$this->ensureDirectory($path);
+
+			// Thư mục plugin chỉ đọc: lưu trong uploads. Tên kèm ngày của main.php để bản cập nhật không dùng lại tệp cũ.
+			if (!is_writable($path)) {
+				$path = Funcs::instance()->_getStoragePath('framework/views-' . filemtime(Funcs::instance()->_getMainPath('main.php')));
+			}
+
+			$this->cachePath = $path;
 		}
 		return $this->cachePath;
 	}

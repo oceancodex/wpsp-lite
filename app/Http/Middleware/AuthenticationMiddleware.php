@@ -24,13 +24,13 @@ class AuthenticationMiddleware {
 			if (
 				(is_admin()
 					&& (
-						@preg_match('/page=' . Funcs::instance()->_regexPath($args['route']->path) . '$/iu', $requestPath)
-						|| @preg_match('/page=' . Funcs::instance()->_regexPath($args['route']->fullPathRegex) . '$/iu', $requestPath)
+						Funcs::instance()->_pregMatch('/page=' . Funcs::instance()->_regexPath($args['route']->path) . '$/iu', $requestPath)
+						|| Funcs::instance()->_pregMatch('/page=' . Funcs::instance()->_regexPath($args['route']->fullPathRegex) . '$/iu', $requestPath)
 					)
 				)
-				|| @preg_match('/^' . Funcs::instance()->_regexPath($args['route']->path) . '$/iu', $requestPath)
-				|| @preg_match('/' . Funcs::instance()->_regexPath($args['route']->fullPathRegex) . '/iu', $requestPath)
-				|| @preg_match(Funcs::instance()->_regexPath($args['route']->fullPathRegex), $requestPath)
+				|| Funcs::instance()->_pregMatch('/^' . Funcs::instance()->_regexPath($args['route']->path) . '$/iu', $requestPath)
+				|| Funcs::instance()->_pregMatch('/' . Funcs::instance()->_regexPath($args['route']->fullPathRegex) . '/iu', $requestPath)
+				|| Funcs::instance()->_pregMatch(Funcs::instance()->_regexPath($args['route']->fullPathRegex), $requestPath)
 			) {
 				$currentBlockMiddleware = $args['current_block_middleware'] ?? [];
 				$relation               = $currentBlockMiddleware['relation'] ?? 'and';

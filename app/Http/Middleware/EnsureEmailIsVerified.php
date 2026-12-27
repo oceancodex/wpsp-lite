@@ -51,7 +51,7 @@ class EnsureEmailIsVerified {
 
 		$regex = Funcs::instance()->_regexPath($route->fullPath);
 		$path  = trim(explode('?', $request->getRequestUri(), 2)[0], '/');
-		return (bool)@preg_match('/^\/?' . $regex . '$/iu', $path) || (bool)@preg_match('/^\/?' . $regex . '$/iu', '/' . $path);
+		return Funcs::instance()->_pregMatch('/^\/?' . $regex . '$/iu', $path) || Funcs::instance()->_pregMatch('/^\/?' . $regex . '$/iu', '/' . $path);
 	}
 
 }

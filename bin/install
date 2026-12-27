@@ -312,6 +312,7 @@ $filePaths = [
 //	'/../bootstrap/app.php',
 	'/../bootstrap/plugin.php',
 	'/../bootstrap/providers.php',
+	'/../vite.config.mjs',
 ];
 foreach ($filePaths as $filePath) {
 	$realPath = __DIR__ . $filePath;
