@@ -436,6 +436,8 @@ $l10nContent = preg_replace('/\'x-domain\'=>\'(.+?)\'/', '\'x-domain\'=>\'' . $t
 file_put_contents(__DIR__ . '/../lang/wpsp-lite-vi.l10n.php', $l10nContent);
 rename(__DIR__ . '/../lang/wpsp-lite-vi.l10n.php', __DIR__ . '/../lang/' . $textDomain . '-vi.l10n.php');
 
+rename(__DIR__ . '/../lang/wpsp-lite-vi.mo', __DIR__ . '/../lang/' . $textDomain . '-vi.mo');
+
 /**
  * ---
  * /public
