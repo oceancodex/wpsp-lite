@@ -83,13 +83,13 @@ return [
     | Application Timezone
     |--------------------------------------------------------------------------
     |
-    | Here you may specify the default timezone for your application, which
-    | will be used by the PHP date and date-time functions. The timezone
-    | is set to "UTC" by default as it is suitable for most use cases.
+    | The timezone of the dates shown to users, for example the ones passed to
+    | Funcs::dateDiffForHumans(). By default it is the timezone chosen in
+    | WordPress settings. PHP itself always stays in UTC, as WordPress needs.
     |
     */
 
-    'timezone' => 'UTC',
+    'timezone' => function_exists('wp_timezone_string') ? wp_timezone_string() : 'UTC',
 
     /*
     |--------------------------------------------------------------------------
