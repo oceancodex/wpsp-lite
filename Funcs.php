@@ -6,7 +6,6 @@ use Faker\Factory as Faker;
 use NumberFormatter;
 use WPSPLITE\App\Widen\Routes\RouteMap;
 use WPSPLITE\App\Widen\Support\Facades\RateLimiter;
-use WPSPLITE\App\Widen\Support\Facades\Session;
 use WPSPCORELITE\App\Http\Request;
 
 class Funcs extends \WPSPCORELITE\Funcs {
@@ -150,13 +149,10 @@ class Funcs extends \WPSPCORELITE\Funcs {
 	}
 
 	public static function session($key = null) {
-		$session = Session::wpspInstance()->getFacade();
+		// Bản LITE không có session. Giữ hàm này để code dùng chung với bản Full không bị Fatal error.
+		_doing_it_wrong(__METHOD__, 'WPSP LITE does not support sessions. Use a transient, user meta or a cookie instead.', '13.1.89');
 
-		if ($key) {
-			return $session?->get($key);
-		}
-
-		return $session;
+		return null;
 	}
 
 	public static function validate($data, $rules, $messages = [], $customAttributes = []) {
@@ -168,10 +164,10 @@ class Funcs extends \WPSPCORELITE\Funcs {
 	}
 
 	/**
-	 * @return \Illuminate\Cache\RateLimiter|null
+	 * @return \WPSPCORELITE\App\Cache\RateLimiter|null
 	 */
 	public static function rateLimiter() {
-		return RateLimiter::instance()->getFacade();
+		return RateLimiter::wpspInstance()->getFacade();
 	}
 
 	/**
