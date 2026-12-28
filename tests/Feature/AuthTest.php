@@ -52,7 +52,7 @@ class AuthTest extends TestCase {
 			$this->assertStringContainsString('/wpsp-lite-verification/email/verify/' . $user->ID . '/', end($this->mails)['message']);
 
 			// Email của user có sẵn, xem ModelsTest::test_unique_rule().
-			$taken = get_users(['number' => 1])[0]->user_email;
+			$taken = get_users(['number' => 1, 'orderby' => 'ID'])[0]->user_email;
 			$this->expectException(ValidationException::class);
 			$this->controller()->register($this->jsonRequest(['name' => $name . 'x', 'email' => $taken] + $data));
 		}

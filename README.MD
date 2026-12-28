@@ -89,6 +89,7 @@ The second rule protects the storage folder, see below. Its name is the short na
 
 - **Files** are stored in `wp-content/uploads/<short name>` (uploads, logs, cache, sessions), because WordPress deletes the whole plugin folder on every update. To use another folder, change `storagePath()` in `WPSP.php`. On Apache and LiteSpeed the folder is protected by its own `.htaccess`; only `app/public` can be opened in a browser.
 - **Configuration:** `.env` belongs to the plugin folder, so an update replaces it with yours. Save the settings of a site in the database, not in `.env`.
+- **Updates:** upload `public/plugin.json` (with your own version and download URL) to your server and set `package_url` in `config/updater.php` to its address. WordPress then offers new versions on the Plugins page. If it is empty, the plugin does not check for updates.
 - **Uninstall:** files and data are deleted only if the user chose to delete the data when deactivating the plugin. On multisite, a choice made in the network admin applies to every site, and a site that activates the plugin again keeps its data unless it chooses otherwise. Data shared by the whole network, such as uploaded files, is deleted only if the main site chose to delete it and no other site chose to keep it.
 
 ### Package your plugin with PHP-Scoper
