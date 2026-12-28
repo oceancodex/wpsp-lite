@@ -15,6 +15,10 @@ class ValidatorTest extends TestCase {
 			'required chuỗi trắng'      => [['f' => '  '], 'required', false],
 			'required số 0'             => [['f' => '0'], 'required', true],
 			'nullable bỏ qua rule khác' => [['f' => ''], 'nullable|integer', true],
+			'null có nullable'          => [['f' => null], 'nullable|string', true],
+			'null thiếu nullable'       => [['f' => null], 'string', false],
+			'null không phải số'        => [['f' => null], 'integer', false],
+			'null với sometimes'        => [['f' => null], 'sometimes|string', false],
 			'email đúng'                => [['f' => 'a@example.com'], 'email', true],
 			'email sai'                 => [['f' => 'a@'], 'email', false],
 			'min theo độ dài chuỗi'     => [['f' => '12345'], 'min:6', false],
@@ -45,6 +49,17 @@ class ValidatorTest extends TestCase {
 	public function test_validate_returns_only_declared_fields(): void {
 		$data = Funcs::validation()->validate(['name' => 'An', 'role' => 'administrator'], ['name' => 'required']);
 		$this->assertSame(['name' => 'An'], $data);
+	}
+
+	/** Khách gửi thêm "is_admin" vào mảng cha: không được lọt vào dữ liệu hợp lệ. */
+	public function test_validate_drops_undeclared_nested_keys(): void {
+		$data = ['user' => ['name' => 'An', 'is_admin' => 1], 'items' => [['id' => 1, 'x' => 2]]];
+
+		$this->assertSame(['user' => ['name' => 'An']], Funcs::validation()->validate($data, ['user' => 'array', 'user.name' => 'required']));
+		$this->assertSame(['items' => [['id' => 1]]], Funcs::validation()->validate($data, ['items' => 'array', 'items.*.id' => 'integer']));
+
+		// Không khai báo trường con: giữ nguyên cả mảng.
+		$this->assertSame(['user' => $data['user']], Funcs::validation()->validate($data, ['user' => 'array']));
 	}
 
 	public function test_nested_and_wildcard(): void {

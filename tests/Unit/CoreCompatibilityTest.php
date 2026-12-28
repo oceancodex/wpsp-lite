@@ -48,10 +48,19 @@ class CoreCompatibilityTest extends TestCase {
 
 	public function test_transient_store_supports_tags(): void {
 		$cache = Cache::store('transient');
-		$cache->tags(['compat'])->put('k', 1, 60);
-		$this->assertSame(1, $cache->tags(['compat'])->get('k'));
-		$cache->tags(['compat'])->flush();
-		$this->assertNull($cache->tags(['compat'])->get('k'));
+		$key   = $cache->tags(['compat'])->taggedItemKey('k');
+
+		try {
+			$cache->tags(['compat'])->put('k', 1, 60);
+			$this->assertSame(1, $cache->tags(['compat'])->get('k'));
+			$cache->tags(['compat'])->flush();
+			$this->assertNull($cache->tags(['compat'])->get('k'));
+		}
+		finally {
+			// flush() chỉ đổi mã của tag: xoá cả giá trị cũ và tag, để không nằm lại trong CSDL của website.
+			$cache->forget($key);
+			$cache->forget('tag:compat:key');
+		}
 	}
 
 	public function test_trans_replaces_laravel_placeholders(): void {

@@ -107,6 +107,8 @@ $edit('.env', [
 	'~^(WPSP_LITE_SESSION_DRIVER)=.*$~m'  => '$1="file"',
 	'~^(WPSP_LITE_QUEUE_CONNECTION)=.*$~m' => '$1="sync"',
 	'~^(WPSP_LITE_APP_KEY)=.*$~m'         => '$1=base64:' . base64_encode(random_bytes(32)),
+	// Dùng luôn khoá ở trên: nếu không, option "wpsp_lite_app_key" sẽ được tạo và nằm lại trong CSDL của website.
+	'~^(WPSP_LITE_APP_KEY_PER_SITE)=\w+~m' => '$1=false',
 ]);
 
 // Bước 3: file chỉ có ở Lite.
