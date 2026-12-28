@@ -14,22 +14,24 @@ class App {
 
 	public clickCSRF() {
 		jQuery(($) => {
-			$('body').on('click', '.button-csrf', (e) => {
-				let csrf = $(e.currentTarget).closest('form').find('input[name="_token"]').val();
-				let xsrf = decodeURIComponent(this.getCookie('wpsp-lite-session-XSRF-TOKEN'));
+			// Class có tên plugin: các plugin WPSP cùng bật đều nạp file này, dùng chung class thì bấm một nút là tất cả cùng gửi.
+			$('body').on('click', '.wpsp-lite-button-csrf', (e) => {
+				// Lấy từ route, không ghi cứng "/wp-json/": sai khi WordPress nằm trong thư mục con hoặc tắt đường dẫn đẹp.
+				let url = $(e.currentTarget).data('url');
+				// Lite không có session, cookie XSRF: middleware PreventRequestForgery kiểm tra nonce "wp_rest" của WordPress.
+				let nonce = $(e.currentTarget).closest('form').find('input[name="_wpnonce"]').val();
 				let append = $(e.currentTarget).data('append');
 				if (append) {
-					xsrf += append;
+					nonce += append;
 				}
 
-				fetch('/wp-json/wpsp/v1/wpsp/test-rate-limit-token', {
+				fetch(url, {
 					method     : 'POST',
 					credentials: 'include',
 					headers    : {
-						'Content-Type': 'application/json',
-//						'wpsp-lite-session-X-CSRF-TOKEN': csrf,
-						'wpsp-lite-session-X-XSRF-TOKEN': xsrf,
-						'X-Requested-With'         : 'XMLHttpRequest'
+						'Content-Type'    : 'application/json',
+						'X-WP-Nonce'      : nonce,
+						'X-Requested-With': 'XMLHttpRequest'
 					},
 					body       : JSON.stringify({})
 				}).then(r => {

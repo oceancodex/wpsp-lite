@@ -167,8 +167,8 @@
                                                     </div>
 
                                                     <button type="submit" class="button button-primary">Reset password</button>
-													<button type="button" class="button button-csrf">CSRF Test Success</button>
-													<button type="button" class="button button-csrf" data-append="XXX">CSRF Test Fail</button>
+													<button type="button" class="button wpsp-lite-button-csrf" data-url="{{ wpsp_lite_route('Apis', 'test-rate-limit-token', true) }}">CSRF Test Success</button>
+													<button type="button" class="button wpsp-lite-button-csrf" data-url="{{ wpsp_lite_route('Apis', 'test-rate-limit-token', true) }}" data-append="XXX">CSRF Test Fail</button>
                                                 </form>
                                             </div>
 											<div class="col">
