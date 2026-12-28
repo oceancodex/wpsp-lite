@@ -63,6 +63,10 @@ class CoreCompatibilityTest extends TestCase {
 		}
 	}
 
+	public function test_container_passes_unnamed_values_to_variadic_parameter(): void {
+		$this->assertSame([1, [2, 3]], Funcs::app()->call(fn($a, ...$rest) => [$a, $rest], ['a' => 1, 2, 3]));
+	}
+
 	public function test_trans_replaces_laravel_placeholders(): void {
 		$this->assertSame('Chào An', Funcs::trans('Chào :name', ['name' => 'An']));
 	}

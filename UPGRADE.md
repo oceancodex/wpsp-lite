@@ -231,7 +231,6 @@ php artisan route:remap
 
 **Giao diện, lỗi và phân quyền**
 
-- JSON 422 khi validate sai: `errors` là danh sách phẳng `["...", "..."]`, còn Lite gom theo trường `{"email": ["..."]}`. Muốn đổi thì sửa `app/Exceptions/InvalidDataException.php`.
 - Trang lỗi 403, 404, 422... do `app/Widen/Exceptions/Handler.php` và `resources/views/errors` hiển thị.
 - `authorizeResource()` truyền model cho Policy. Bản ghi không tồn tại thì bị từ chối (403) trước khi vào action.
 
