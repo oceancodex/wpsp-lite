@@ -39,11 +39,14 @@
 	],
 	"autoload": {
 		"psr-4": {
-			"WPSPLITE\\": "",
 			"WPSPLITE\\App\\": "app/",
 			"WPSPLITE\\Tests\\": "tests/",
 			"WPSPLITE\\Routes\\": "routes/"
 		},
+		"classmap": [
+			"Funcs.php",
+			"WPSP.php"
+		],
 		"files": [
 			"app/Helpers/Helpers.php"
 		],

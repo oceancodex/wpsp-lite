@@ -66,6 +66,17 @@ That's it, you've completed setting up a new plugin project based on WPSP.
 
 Go to the Plugins menu in `/wp-admin` to activate your: `My New Plugin` plugin.
 
+### Return values from your actions
+
+An action can return its result instead of printing it:
+
+| You return | Rewrite and front pages, Ajax | REST API | Admin pages |
+|---|---|---|---|
+| A view or a string | Printed as HTML | A view is sent as HTML, a string as JSON | Printed inside `/wp-admin` |
+| An array | JSON | JSON | Ignored |
+| `new \WP_REST_Response($data, 201)` | Sent as JSON with its own status and headers | Same | Same, instead of the admin page |
+| Nothing | What you printed is kept | Same | Same |
+
 ### Protect private files
 
 The plugin folder contains files that must not be downloadable, such as `.env` and `storage/logs`.
