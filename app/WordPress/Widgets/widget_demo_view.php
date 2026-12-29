@@ -2,6 +2,7 @@
 
 namespace WPSPLITE\App\WordPress\Widgets;
 
+use WPSPCORELITE\App\Http\Request;
 use WPSPLITE\App\Widen\Traits\InstancesTrait;
 use WPSPLITE\Funcs;
 use WPSPCORELITE\App\WordPress\Widgets\BaseWidget;

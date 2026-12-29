@@ -77,6 +77,33 @@ An action can return its result instead of printing it:
 | `new \WP_REST_Response($data, 201)` | Sent as JSON with its own status and headers | Same | Same, instead of the admin page |
 | Nothing | What you printed is kept | Same | Same |
 
+### Protect your forms (CSRF)
+
+> [!IMPORTANT]
+> Routes in `routes/RewriteFrontPages.php`, `FrontPages.php`, `Ajaxs.php`, `Apis.php` and `AdminPages.php` are **not** checked for CSRF unless you attach the check yourself.
+
+Without this check, another website can make the browser of a logged-in user send a request to your route. Attach `PreventRequestForgery` to every route that changes data:
+
+```php
+use MyNewPlugin\App\Http\Middleware\PreventRequestForgery;
+
+Route::get('contact\/?$', [contact::class, 'index']);
+Route::post('contact\/?$', [contact::class, 'store'])->middleware(PreventRequestForgery::class);
+```
+
+The middleware checks every request it receives, GET included. Attach it to the route that receives the data, not to the page that shows the form.
+
+Then send the WordPress nonce `wp_rest` with the request. A request without a valid nonce receives a `403` error:
+
+- **Form:** put `<?php wp_nonce_field('wp_rest'); ?>` inside the `<form>`.
+- **JavaScript:** send `wp_create_nonce('wp_rest')` in the `X-WP-Nonce` header or in the `_wpnonce` field.
+
+| Middleware or method | What it checks | Use it for |
+|---|---|---|
+| `PreventRequestForgery` | The nonce, and that the request comes from your own site | Forms on rewrite and front pages, Ajax, REST API |
+| `PreventRequestForgeryWithoutOrigin` | The nonce only | Same, when the request is sent from another domain of yours |
+| `$this->verifyAdminAction('save_settings')` | The nonce of `wp_nonce_field('save_settings')` and the capability of the user | The first line of an admin page action |
+
 ### Protect private files
 
 The plugin folder contains files that must not be downloadable, such as `.env` and `storage/logs`.

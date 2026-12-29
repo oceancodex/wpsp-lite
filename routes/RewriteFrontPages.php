@@ -4,6 +4,7 @@ namespace WPSPLITE\Routes;
 
 use WPSPLITE\App\Http\Middleware\AdministratorCapability;
 use WPSPLITE\App\Http\Middleware\EditorCapability;
+use WPSPLITE\App\Http\Middleware\PreventRequestForgery;
 use WPSPLITE\App\Http\Middleware\TestMiddleware;
 use WPSPLITE\App\Widen\Routes\RewriteFrontPages\RewriteFrontPages as Route;
 use WPSPLITE\App\Widen\Traits\InstancesTrait;
@@ -38,7 +39,8 @@ class RewriteFrontPages {
 		});
 		Route::name('wpsp_lite.')->group(function() {
 			Route::get('wpsp-lite\/(?P<endpoint>[^\/]+)$', [wpsp_lite::class, 'index'])/*->middleware(AuthenticationMiddleware::class, EnsureEmailIsVerified::class)*/->name('index');
-			Route::post('wpsp-lite\/(?P<endpoint>[^\/]+)$', [wpsp_lite::class, 'update']);
+			// Route trong tệp này không tự kiểm tra CSRF. Route nhận dữ liệu cần gắn PreventRequestForgery và có wp_nonce_field('wp_rest') trong form, xem README.MD.
+			Route::post('wpsp-lite\/(?P<endpoint>[^\/]+)$', [wpsp_lite::class, 'update'])/*->middleware(PreventRequestForgery::class)*/;
 			Route::get('wpsp-lite-rewrite\/(.*?)\/?$', [wpsp_lite_rewrite::class, 'index']);
 			Route::get('wpsp-lite-rewrite-params(?P<queries>.*)$', [wpsp_lite_rewrite::class, 'index'], ['force_regex' => true]);
 //			Route::get('wpsp-lite-rewrite/{slug}', [wpsp_lite_rewrite::class, 'index']);
