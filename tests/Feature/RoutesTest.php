@@ -220,6 +220,50 @@ class RoutesTest extends TestCase {
 		}
 	}
 
+	/** Route::can(...)->get(...) giống hệt Route::get(...)->can(...). */
+	public function test_can_before_the_method(): void {
+		rest_get_server();
+
+		$routes = [
+			'single' => fn(string $path) => Apis::instance()->can('manage_options')->get($path, fn() => 'ok'),
+			'models' => fn(string $path) => Apis::instance()->can('edit_post', ['id'])->can('manage_options')->get($path . '/{id}', fn($id) => 'ok'),
+			'group'  => function(string $path) {
+				Apis::instance()->prefix('wpsp-lite-test-can')->can('manage_options')->group(function() use (&$route) {
+					$route = Apis::instance()->get('group', fn() => 'ok');
+				});
+				return $route;
+			},
+		];
+
+		$expected = [
+			'single' => ['[AND: can:manage_options]'],
+			'models' => ['[AND: can:edit_post,id]', '[AND: can:manage_options]'],
+			'group'  => ['[AND: can:manage_options]'],
+		];
+
+		foreach ($routes as $name => $create) {
+			$route = $create('wpsp-lite-test-can/' . $name);
+			$this->assertSame($expected[$name], $route->gatherMiddleware());
+		}
+
+		foreach (['single', 'group'] as $name) {
+			$route = $routes[$name]('wpsp-lite-test-can/' . $name);
+			Apis::instance()->registerRestRoute($route);
+			$status = fn() => rest_do_request(new \WP_REST_Request('GET', "/$route->namespace/$route->version/wpsp-lite-test-can/$name"))->get_status();
+
+			wp_set_current_user(0);
+			$this->assertSame(401, $status());
+
+			$admin = $this->makeUser()->id;
+			(new \WP_User($admin))->set_role('administrator');
+			wp_set_current_user($admin);
+			$this->assertSame(200, $status());
+		}
+
+		// can() không dính sang route sau.
+		$this->assertSame([], Apis::instance()->get('wpsp-lite-test-can/after', fn() => 1)->gatherMiddleware());
+	}
+
 	/** Gõ sai tên phương thức: chỉ route đó bị bỏ qua, lời gọi nối tiếp không gây lỗi. */
 	public function test_unknown_route_method_is_reported(): void {
 		$wrong = [];
