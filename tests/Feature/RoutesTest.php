@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use WPSPCORELITE\App\Auth\Access\AuthorizationException;
 use WPSPCORELITE\App\Http\Controllers\BaseController;
 use WPSPCORELITE\App\Validation\ValidationException;
+use WPSPCORELITE\App\WordPress\NavigationMenus\Menus\BaseNavigationMenu;
 use WPSPCORELITE\App\WordPress\RewriteFrontPages\BaseRewriteFrontPage;
 use WPSPLITE\App\Models\UsersModel;
 use WPSPLITE\App\Widen\Routes\Apis\Apis;
@@ -186,6 +187,137 @@ class RoutesTest extends TestCase {
 		foreach (['GET', 'POST'] as $method) {
 			$this->assertSame($method, rest_do_request(new \WP_REST_Request($method, '/wpsp-lite-test/v1/item'))->get_data());
 		}
+	}
+
+	/** Route::match() / any(): mỗi phương thức một route, name() và middleware() áp dụng cho tất cả. */
+	public function test_match_and_any(): void {
+		rest_get_server();
+
+		$middleware = function($request, $next) {
+			$response = $next($request);
+			$response->header('X-Wpsp-Lite-Test', '1');
+			return $response;
+		};
+
+		$routes = [
+			'match' => [Apis::instance()->match(['GET', 'post'], 'wpsp-lite-test-match', fn() => 'ok'), ['GET' => 200, 'POST' => 200, 'PUT' => 404]],
+			'any'   => [Apis::instance()->any('wpsp-lite-test-any', fn() => 'ok'), ['GET' => 200, 'POST' => 200, 'PUT' => 200, 'PATCH' => 200, 'DELETE' => 200]],
+		];
+
+		foreach ($routes as $name => [$route, $statuses]) {
+			$route->name('wpsp-lite-test.' . $name)->middleware($middleware);
+
+			foreach ([$route, ...(new \ReflectionProperty($route, 'siblings'))->getValue($route)] as $one) {
+				$this->assertSame(['[AND: Closure]'], $one->gatherMiddleware());
+				Apis::instance()->registerRestRoute($one);
+			}
+
+			foreach ($statuses as $method => $status) {
+				$response = rest_do_request(new \WP_REST_Request($method, "/$route->namespace/$route->version/wpsp-lite-test-$name"));
+				$this->assertSame($status, $response->get_status(), "$name $method");
+				$this->assertSame($status === 200 ? '1' : null, $response->get_headers()['X-Wpsp-Lite-Test'] ?? null);
+			}
+		}
+	}
+
+	/** Gõ sai tên phương thức: chỉ route đó bị bỏ qua, lời gọi nối tiếp không gây lỗi. */
+	public function test_unknown_route_method_is_reported(): void {
+		$wrong = [];
+		$log   = function($function) use (&$wrong) {
+			$wrong[] = $function;
+		};
+
+		add_action('doing_it_wrong_run', $log);
+		add_filter('doing_it_wrong_trigger_error', '__return_false');
+
+		try {
+			Apis::instance()->gett('wpsp-lite-test', fn() => 1)->name('a')->middleware('b')->can('c');
+			Apis::instance()->prefix('wpsp-lite-test')->apiResource('users', 'Controller')->only(['index']);
+			Apis::instance()->match(['get', 'foo'], 'wpsp-lite-test', fn() => 1)->name('a');
+		}
+		finally {
+			remove_action('doing_it_wrong_run', $log);
+			remove_filter('doing_it_wrong_trigger_error', '__return_false');
+		}
+
+		$this->assertSame(['Route::gett', 'Route::apiResource', 'Route::match'], $wrong);
+		$this->assertSame('wpsp-lite-test-after', Apis::instance()->get('wpsp-lite-test-after', fn() => 1)->path); // prefix() ở trên không dính sang route sau.
+	}
+
+	/** Danh sách middleware của route, gồm mọi lần gọi middleware(). */
+	public function test_gather_middleware_lists_every_group(): void {
+		$route = Apis::instance()->get('wpsp-lite-test-gather', fn() => 1)
+			->middleware('throttle:50,1')
+			->middleware(fn($request, $next) => $next($request))
+			->middleware(['relation' => 'OR', 'can:read', ['relation' => 'AND', MiddlewareWithArgs::class, 'can:edit_posts']]);
+
+		$this->assertSame(
+			'[AND: throttle:50,1], [AND: Closure], [OR: can:read, (AND: ' . MiddlewareWithArgs::class . ', can:edit_posts)]',
+			implode(', ', $route->gatherMiddleware())
+		);
+	}
+
+	/** Header mà middleware đặt sau $next($request) phải tới được kết quả của route. */
+	public function test_middleware_headers_reach_the_response(): void {
+		rest_get_server();
+
+		$header = fn(array $headers, bool $pass = true) => function($request, $next) use ($headers, $pass) {
+			$response = $next($request);
+			foreach ($headers as $name => $value) {
+				$response->header($name, $value);
+			}
+			return $pass ? $response : false;
+		};
+
+		$call = function(string $path, \Closure $action, ...$middlewares) {
+			$route = Apis::instance()->get('wpsp-lite-test-header/' . $path, $action)->middleware(...$middlewares);
+			Apis::instance()->registerRestRoute($route);
+			return rest_do_request(new \WP_REST_Request('GET', "/$route->namespace/$route->version/wpsp-lite-test-header/$path"))->get_headers();
+		};
+
+		// Middleware khai báo trước nằm ngoài cùng nên giá trị của nó được giữ; Vary thì gộp lại.
+		$headers = $call('order', fn() => new \WP_REST_Response([], 200, ['X-A' => 'action', 'X-B' => 'action', 'Vary' => 'C']), $header(['X-A' => '1', 'Vary' => 'A']), $header(['X-A' => '2', 'Vary' => 'B']));
+		$this->assertSame(['X-A' => '1', 'X-B' => 'action', 'Vary' => 'C, A, B'], array_intersect_key($headers, ['X-A' => 1, 'X-B' => 1, 'Vary' => 1]));
+
+		// Nhánh thua của nhóm OR không để lại header.
+		$headers = $call('or', fn() => [], ['relation' => 'OR', ['relation' => 'AND', $header(['X-A' => '1']), $header([], false)], $header(['X-B' => '1'])]);
+		$this->assertArrayNotHasKey('X-A', $headers);
+		$this->assertSame('1', $headers['X-B']);
+
+		// Trang lỗi không được lưu ở CDN như nội dung bình thường.
+		$cache = $header(['Cache-Control' => 'public, max-age=60', 'X-A' => '1']);
+		$this->assertStringContainsString('public', $call('cache', fn() => [], $cache)['Cache-Control']);
+		$headers = $call('error', fn() => new \WP_REST_Response([], 404), $cache);
+		$this->assertArrayNotHasKey('Cache-Control', $headers);
+		$this->assertSame('1', $headers['X-A']);
+	}
+
+	public function test_navigation_menu_uses_wordpress_defaults(): void {
+		$id = wp_create_nav_menu('wpsp-lite-test-menu');
+		wp_update_nav_menu_item($id, 0, ['menu-item-title' => 'Mục', 'menu-item-url' => 'https://example.com', 'menu-item-status' => 'publish']);
+
+		$menu = new class extends BaseNavigationMenu {
+			use InstancesTrait;
+			public $menu = 'wpsp-lite-test-menu';
+		};
+
+		// WordPress không in lại id đã dùng trên cùng trang.
+		$html = fn(string $html) => preg_replace('/ id="[^"]*"/', '', $html);
+		ob_start();
+		$menu->renderNavMenu();
+		$this->assertSame($html(wp_nav_menu(['menu' => 'wpsp-lite-test-menu', 'echo' => false])), $html(ob_get_clean()));
+	}
+
+	/** Giá trị "{tên}|{đường dẫn tuyệt đối}" mà bản trước đã lưu vẫn dùng được, và không lộ đường dẫn ra REST API. */
+	public function test_theme_template_saved_by_previous_version(): void {
+		$template = array_values(array_filter(array_keys(wp_get_theme()->get_page_templates(null, 'page')), fn($name) => str_starts_with($name, 'wpsp-lite')))[0];
+		$this->assertStringEndsWith('.php', $template);
+
+		$id = wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'WPSP Lite test']);
+		add_post_meta($id, '_wp_page_template', substr($template, 0, -4) . '|C:%%slash%%old%%slash%%file.php');
+
+		$this->assertSame($template, get_page_template_slug($id));
+		$this->assertSame($template, rest_do_request(new \WP_REST_Request('GET', '/wp/v2/pages/' . $id))->get_data()['template']);
 	}
 
 	public function test_named_routes_used_by_views_exist(): void {
