@@ -425,6 +425,20 @@ class RoutesTest extends TestCase {
 		}
 	}
 
+	/** Tham số mà WordPress không truyền cho shortcode, block... nhận giá trị mặc định, dù URL có chứa tên của chúng hay không. */
+	public function test_component_parameters_use_their_default_value(): void {
+		$route = Shortcodes::instance()->shortcode('wpsp-lite-test', [ControllerWithErrors::class, 'denied']);
+
+		foreach (['/', '/?a=wpsp-lite-test'] as $uri) {
+			$params = (new \ReflectionMethod(Shortcodes::class, 'getCallParams'))->invoke(
+				Shortcodes::instance(), $route->path, $route->fullPath, $uri, fn($atts, $missing, int $limit = 5, $none = null, ...$rest) => null, null,
+				['route' => $route, 'atts' => []]
+			);
+			$this->assertSame(['atts' => [], 'missing' => null, 'limit' => 5, 'none' => null], array_slice($params, 0, 4));
+			$this->assertArrayNotHasKey('rest', $params);
+		}
+	}
+
 	/** "blog/{slug?}": bỏ trống tham số cuối thì không cần dấu "/". */
 	public function test_optional_parameter(): void {
 		$pattern = '/^' . Funcs::instance()->_regexPath('blog/{slug?}') . '$/iu';
@@ -502,6 +516,51 @@ class RoutesTest extends TestCase {
 			unregister_taxonomy('wpsp_lite_test_tax');
 			unregister_post_type('wpsp_lite_test_pt');
 			unregister_post_type('wpsp_lite_test_pt2');
+		}
+	}
+
+	/** Các cách đổi label và args mà stub hướng dẫn. */
+	public static function customProperties(): array {
+		return [
+			'$this->name'                 => [function($type) {
+				$type->name   = 'Sách';
+				$type->public = false;
+			}],
+			'$this->args->labels = []'    => [function($type) {
+				$type->args->labels = ['name' => 'Sách'];
+				$type->args->public = false;
+			}],
+			"\$this->args->labels['name']" => [function($type) {
+				$type->args->labels['name'] = 'Sách';
+				$type->args->public         = false;
+			}],
+			'$this->args = []'            => [function($type) {
+				$type->args = ['public' => false, 'labels' => ['name' => 'Sách']];
+			}],
+			'$this->name và $this->args'  => [function($type) {
+				$type->name = 'Sách';
+				$type->args = ['public' => false];
+			}],
+		];
+	}
+
+	#[DataProvider('customProperties')]
+	public function test_custom_properties_of_post_type_and_taxonomy(\Closure $custom): void {
+		PostTypeWithCustomProperties::$custom = TaxonomyWithCustomProperties::$custom = $custom;
+
+		try {
+			RouteManager::instance()->executeRoute(PostTypes::instance()->post_type('wpsp_lite_test_pt', [PostTypeWithCustomProperties::class, 'init']));
+			RouteManager::instance()->executeRoute(Taxonomies::instance()->taxonomy('wpsp_lite_test_tax', [TaxonomyWithCustomProperties::class, 'init']));
+
+			foreach ([get_post_type_object('wpsp_lite_test_pt'), get_taxonomy('wpsp_lite_test_tax')] as $object) {
+				$this->assertSame('Sách', $object->labels->name);
+				$this->assertSame('Tìm sách', $object->labels->search_items); // Khai báo ở class.
+				$this->assertFalse($object->public);
+			}
+		}
+		finally {
+			unregister_post_type('wpsp_lite_test_pt');
+			unregister_taxonomy('wpsp_lite_test_tax');
 		}
 	}
 
@@ -613,5 +672,34 @@ class PostTypeWithoutQueryVar extends BasePostType {
 	use InstancesTrait;
 
 	public $query_var = false;
+
+}
+
+class PostTypeWithCustomProperties extends BasePostType {
+
+	use InstancesTrait;
+
+	public static ?\Closure $custom = null;
+
+	public $search_items = 'Tìm sách';
+
+	public function customProperties() {
+		(self::$custom)($this);
+	}
+
+}
+
+class TaxonomyWithCustomProperties extends BaseTaxonomy {
+
+	use InstancesTrait;
+
+	public static ?\Closure $custom = null;
+
+	public $object_type  = 'post';
+	public $search_items = 'Tìm sách';
+
+	public function customProperties() {
+		(self::$custom)($this);
+	}
 
 }
