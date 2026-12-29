@@ -7,9 +7,17 @@ use WPSPCORELITE\App\Auth\Access\AuthorizationException;
 use WPSPCORELITE\App\Http\Controllers\BaseController;
 use WPSPCORELITE\App\Validation\ValidationException;
 use WPSPCORELITE\App\WordPress\NavigationMenus\Menus\BaseNavigationMenu;
+use WPSPCORELITE\App\WordPress\PostTypes\BasePostType;
 use WPSPCORELITE\App\WordPress\RewriteFrontPages\BaseRewriteFrontPage;
+use WPSPCORELITE\App\WordPress\Taxonomies\BaseTaxonomy;
 use WPSPLITE\App\Models\UsersModel;
 use WPSPLITE\App\Widen\Routes\Apis\Apis;
+use WPSPLITE\App\Widen\Routes\Filters\Filters;
+use WPSPLITE\App\Widen\Routes\PostTypes\PostTypes;
+use WPSPLITE\App\Widen\Routes\RouteManager;
+use WPSPLITE\App\Widen\Routes\RouteMap;
+use WPSPLITE\App\Widen\Routes\Shortcodes\Shortcodes;
+use WPSPLITE\App\Widen\Routes\Taxonomies\Taxonomies;
 use WPSPLITE\App\Widen\Traits\InstancesTrait;
 use WPSPLITE\Funcs;
 use WPSPLITE\Tests\TestCase;
@@ -336,6 +344,167 @@ class RoutesTest extends TestCase {
 		$this->assertSame('1', $headers['X-A']);
 	}
 
+	/** Middleware và action phải đọc cùng một giá trị, nếu không kiểm quyền trên bài này nhưng action lại sửa bài khác. */
+	public function test_middleware_and_action_read_the_same_value(): void {
+		rest_get_server();
+
+		$user  = $this->makeUser('author')->id;
+		$mine  = (string)wp_insert_post(['post_title' => 'a', 'post_author' => $user]);
+		$other = (string)wp_insert_post(['post_title' => 'b', 'post_author' => $this->makeUser('author')->id]);
+		$route = Apis::instance()->post('wpsp-lite-test-source', fn($id) => $id)->middleware('can:edit_post,id');
+		Apis::instance()->registerRestRoute($route);
+		wp_set_current_user($user);
+
+		$call = function(array $query, array $body) use ($route) {
+			$request = new \WP_REST_Request('POST', "/$route->namespace/$route->version/wpsp-lite-test-source");
+			$request->set_query_params($query);
+			$request->set_body_params($body);
+			return rest_do_request($request);
+		};
+
+		$this->assertSame(403, $call(['id' => $mine], ['id' => $other])->get_status());
+		$this->assertSame($mine, $call(['id' => $other], ['id' => $mine])->get_data()); // POST trước, query sau.
+		$this->assertSame($mine, $call(['id' => $mine], [])->get_data());
+	}
+
+	/** Đường dẫn được giải mã đúng một lần; GET, POST và giá trị mặc định giữ nguyên. */
+	public function test_values_are_decoded_once(): void {
+		rest_get_server();
+
+		$route = Apis::instance()->post('wpsp-lite-test-decode/{name}', fn($name, $query, $body, $default = '%41+') => [$name, $query, $body, $default]);
+		Apis::instance()->registerRestRoute($route);
+
+		foreach (['C++', '100%25', 'a b', 'Việt Nam'] as $value) {
+			$request = new \WP_REST_Request('POST', "/$route->namespace/$route->version/wpsp-lite-test-decode/" . rawurlencode($value));
+			$request->set_query_params(['query' => $value]);
+			$request->set_body_params(['body' => $value]);
+			$this->assertSame([$value, $value, $value, '%41+'], rest_do_request($request)->get_data());
+		}
+	}
+
+	/** Action nhận đúng request REST đang xử lý, dù đặt tên tham số là gì. */
+	public function test_action_receives_the_current_rest_request(): void {
+		rest_get_server();
+
+		$route = Apis::instance()->get('wpsp-lite-test-request/{id}', fn(\WP_REST_Request $req, $id) => [$req->get_param('q'), $id]);
+		Apis::instance()->registerRestRoute($route);
+
+		$request = new \WP_REST_Request('GET', "/$route->namespace/$route->version/wpsp-lite-test-request/3");
+		$request->set_query_params(['q' => 'abc']);
+		$this->assertSame(['abc', '3'], rest_do_request($request)->get_data());
+	}
+
+	/** Đối số của hook, shortcode, block... không lấy từ URL hay form của người dùng. */
+	public function test_component_arguments_ignore_the_request(): void {
+		$request = (new \ReflectionMethod(Apis::class, 'resolveCurrentRequest'))->invoke(Apis::instance());
+		$names   = ['content', 'extra', 'value'];
+
+		foreach ($names as $name) {
+			$request->query->set($name, 'query');
+			$request->request->set($name, 'post');
+		}
+
+		try {
+			RouteManager::instance()->executeRoute(Filters::instance()->filter('wpsp-lite-test', fn($value, $extra = 'default') => "$value|$extra"));
+			$this->assertSame('100%25|default', apply_filters('wpsp-lite-test', '100%25'));
+
+			// URL chứa tên của shortcode: "?a=wpsp-lite-test&content=...".
+			$route  = Shortcodes::instance()->shortcode('wpsp-lite-test', [ControllerWithErrors::class, 'denied']);
+			$params = (new \ReflectionMethod(Shortcodes::class, 'getCallParams'))->invoke(
+				Shortcodes::instance(), $route->path, $route->fullPath, '/?a=wpsp-lite-test', fn($atts, $content, $extra = 'default') => null, null,
+				['route' => $route, 'atts' => ['a' => '1'], 'content' => '100%25']
+			);
+			$this->assertSame(['atts' => ['a' => '1'], 'content' => '100%25', 'extra' => 'default'], array_slice($params, 0, 3));
+		}
+		finally {
+			foreach ($names as $name) {
+				$request->query->remove($name);
+				$request->request->remove($name);
+			}
+			remove_all_filters('wpsp-lite-test');
+		}
+	}
+
+	/** "blog/{slug?}": bỏ trống tham số cuối thì không cần dấu "/". */
+	public function test_optional_parameter(): void {
+		$pattern = '/^' . Funcs::instance()->_regexPath('blog/{slug?}') . '$/iu';
+
+		foreach (['blog' => null, 'blog/abc' => 'abc', 'blogabc' => false, 'blog/a/b' => false] as $path => $slug) {
+			$this->assertSame($slug === false ? 0 : 1, preg_match($pattern, $path, $matches, PREG_UNMATCHED_AS_NULL), $path);
+			$this->assertSame($slug ?: null, $matches['slug'] ?? null);
+		}
+
+		Apis::instance()->get('wpsp-lite-test-optional/{slug?}', fn($slug = 'x') => $slug)->name('wpsp-lite-test.optional');
+		$this->assertStringEndsWith('/wpsp-lite-test-optional', Funcs::route('Apis', 'wpsp-lite-test.optional', true));
+		$this->assertStringEndsWith('/wpsp-lite-test-optional', Funcs::route('Apis', 'wpsp-lite-test.optional', null, true));
+		$this->assertStringEndsWith('/wpsp-lite-test-optional/abc', Funcs::route('Apis', 'wpsp-lite-test.optional', ['slug' => 'abc'], true));
+	}
+
+	/** Mở link do route() tạo ra phải đọc lại được đúng các giá trị đã truyền vào. */
+	public function test_link_values_are_encoded(): void {
+		Apis::instance()->get('wpsp-lite-test-link/{id}', fn($id) => $id)->name('wpsp-lite-test.link');
+
+		foreach (['C++', 'a&admin=1', 'x#y', 'a/b', '100%25', 'an+thu@example.com', 'https://example.com/?a=1&b=2#c'] as $value) {
+			$url = Funcs::route('Apis', 'wpsp-lite-test.link', ['id' => $value, 'q' => $value, 'list' => ['k' => $value]], true);
+			$this->assertStringEndsWith('/wpsp-lite-test-link/' . rawurlencode($value), strtok($url, '?'));
+			parse_str((string)parse_url($url, PHP_URL_QUERY), $query);
+			$this->assertSame(['q' => $value, 'list' => ['k' => $value]], array_intersect_key($query, ['q' => 1, 'list' => 1]));
+		}
+
+		// $sanitize = false: trả về nguyên giá trị, dùng cho mẫu như "{id}".
+		$this->assertStringEndsWith('/wpsp-lite-test-link/{id}?q=a b', Funcs::route('Apis', 'wpsp-lite-test.link', ['id' => '{id}', 'q' => 'a b'], true, false));
+	}
+
+	/** Method chưa hỗ trợ (where(), withoutMiddleware()...) hoặc gõ sai: bỏ hẳn route đó, không mở ra route thiếu ràng buộc. */
+	public function test_unsupported_chained_method_drops_the_route(): void {
+		$manager = RouteManager::instance();
+		$count   = count($manager->all());
+		$wrong   = [];
+		$log     = function($function) use (&$wrong) {
+			$wrong[] = $function;
+		};
+
+		add_action('doing_it_wrong_run', $log);
+		add_filter('doing_it_wrong_trigger_error', '__return_false');
+
+		try {
+			Apis::instance()->get('wpsp-lite-test-drop/{id}', fn() => 1)->name('wpsp-lite-test.drop')->where('id', '\d+')->middleware('can:read');
+			Apis::instance()->match(['get', 'post'], 'wpsp-lite-test-drop', fn() => 1)->midleware('can:read')->name('wpsp-lite-test.drop');
+		}
+		finally {
+			remove_action('doing_it_wrong_run', $log);
+			remove_filter('doing_it_wrong_trigger_error', '__return_false');
+		}
+
+		$this->assertSame(['Route::get()->where', 'Route::get()->midleware'], $wrong);
+		$this->assertCount($count, $manager->all());
+		$this->assertArrayNotHasKey('wpsp-lite-test.drop', RouteMap::instance()->getMap()['Apis']);
+
+		// Route đã chạy: lỗi như bình thường, không bỏ route.
+		$route = $manager->all()[0];
+		$this->expectException(\BadMethodCallException::class);
+		$route->khongCo();
+	}
+
+	public function test_taxonomy_and_post_type_use_wordpress_defaults(): void {
+		$manager = RouteManager::instance();
+
+		try {
+			$manager->executeRoute(Taxonomies::instance()->taxonomy('wpsp_lite_test_tax', [TaxonomyWithoutLabels::class, 'init']));
+			$manager->executeRoute(PostTypes::instance()->post_type('wpsp_lite_test_pt', [PostTypeWithDefaults::class, 'init']));
+			$manager->executeRoute(PostTypes::instance()->post_type('wpsp_lite_test_pt2', [PostTypeWithoutQueryVar::class, 'init']));
+
+			$this->assertSame(get_taxonomy('post_tag')->labels->search_items, get_taxonomy('wpsp_lite_test_tax')->labels->search_items);
+			$this->assertSame('wpsp_lite_test_pt', get_post_type_object('wpsp_lite_test_pt')->query_var);
+			$this->assertFalse(get_post_type_object('wpsp_lite_test_pt2')->query_var);
+		}
+		finally {
+			unregister_taxonomy('wpsp_lite_test_tax');
+			unregister_post_type('wpsp_lite_test_pt');
+			unregister_post_type('wpsp_lite_test_pt2');
+		}
+	}
+
 	public function test_navigation_menu_uses_wordpress_defaults(): void {
 		$id = wp_create_nav_menu('wpsp-lite-test-menu');
 		wp_update_nav_menu_item($id, 0, ['menu-item-title' => 'Mục', 'menu-item-url' => 'https://example.com', 'menu-item-status' => 'publish']);
@@ -422,5 +591,27 @@ class MiddlewareWithParameters {
 	public function handle($req, \Closure $n, ...$roles) {
 		return $roles === ['a', 'b'] ? $n($req) : false;
 	}
+
+}
+
+class TaxonomyWithoutLabels extends BaseTaxonomy {
+
+	use InstancesTrait;
+
+	public $object_type = 'post';
+
+}
+
+class PostTypeWithDefaults extends BasePostType {
+
+	use InstancesTrait;
+
+}
+
+class PostTypeWithoutQueryVar extends BasePostType {
+
+	use InstancesTrait;
+
+	public $query_var = false;
 
 }
