@@ -3,8 +3,13 @@
 namespace WPSPLITE\Tests\Feature;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use WPSPCORELITE\App\Auth\Access\AuthorizationException;
+use WPSPCORELITE\App\Http\Controllers\BaseController;
+use WPSPCORELITE\App\Validation\ValidationException;
 use WPSPCORELITE\App\WordPress\RewriteFrontPages\BaseRewriteFrontPage;
+use WPSPLITE\App\Models\UsersModel;
 use WPSPLITE\App\Widen\Routes\Apis\Apis;
+use WPSPLITE\App\Widen\Traits\InstancesTrait;
 use WPSPLITE\Funcs;
 use WPSPLITE\Tests\TestCase;
 
@@ -59,6 +64,8 @@ class RoutesTest extends TestCase {
 			'hai can: lồng trong mảng'       => [['can:read', 'can:khong-co'], false, 500],
 			'object'                         => [new MiddlewareWithArgs(), false, 500],
 			'để trống'                       => [null, true, null],
+			'nhóm OR, phần tử để trống'      => [['relation' => 'OR', null, [], ['relation' => 'AND', false], $wpsp], false, null],
+			'nhóm OR chỉ có phần tử trống'   => [['relation' => 'OR', null], true, null],
 		];
 	}
 
@@ -119,6 +126,51 @@ class RoutesTest extends TestCase {
 		$this->assertSame(['5', 1], $server->dispatch($request)->get_data());
 	}
 
+	/** [đường dẫn, action, URL, kết quả] */
+	public static function restActions(): array {
+		return [
+			'tham số tuỳ chọn'               => ['{id}', fn($id, $page = 1) => [$id, $page], '3', ['3', 1]],
+			'tham số tuỳ chọn đứng trước'    => ['{id}', fn($page = 1, $id = 0) => [$id, $page], '3', ['3', 1]],
+			'tên tham số khác tên trong URL' => ['{id}/{type}', fn($postId, $type, $page = 1) => [$postId, $type, $page], '3/sach', ['3', 'sach', 1]],
+			'capture có tên lẫn không tên'   => ['(?P<id>\d+)/(\w+)', fn($id, $slug, $page = 1) => [$id, $slug, $page], '3/abc', ['3', 'abc', 1]],
+			'...$params'                     => ['{id}', fn($id, ...$rest) => [$id, $rest], '3', ['3', []]],
+		];
+	}
+
+	/** Giá trị đã gán cho tham số cùng tên không được gán tiếp cho tham số khác. */
+	#[DataProvider('restActions')]
+	public function test_rest_action_parameters(string $path, \Closure $action, string $url, array $expected): void {
+		rest_get_server();
+		$route = Apis::instance()->get('wpsp-lite-test-action/' . $path, $action);
+		Apis::instance()->registerRestRoute($route);
+
+		$this->assertSame($expected, rest_do_request(new \WP_REST_Request('GET', "/$route->namespace/$route->version/wpsp-lite-test-action/$url"))->get_data());
+	}
+
+	/** rest_do_request(): route từ chối thì nơi gọi nhận mã lỗi, trang đang mở vẫn chạy tiếp. */
+	public function test_internal_rest_request_returns_errors(): void {
+		rest_get_server();
+
+		$call = function(string $action, array $query = []) {
+			$route = Apis::instance()->get('wpsp-lite-test-error/' . $action, [ControllerWithErrors::class, $action]);
+			Apis::instance()->registerRestRoute($route);
+			$request = new \WP_REST_Request('GET', "/$route->namespace/$route->version/wpsp-lite-test-error/$action");
+			$request->set_query_params($query);
+			return rest_do_request($request);
+		};
+
+		$this->assertSame(403, $call('denied')->get_status());
+		$this->assertSame(404, $call('model', ['user' => PHP_INT_MAX])->get_status());
+		$this->assertSame(403, $call('unauthorized')->get_status());
+
+		$invalid = $call('invalid');
+		$this->assertSame(422, $invalid->get_status());
+		$this->assertSame(['name' => ['Sai tên.']], $invalid->get_data()['data']['errors']);
+
+		$this->expectExceptionObject(new \RuntimeException('Lỗi trong action.'));
+		$call('broken');
+	}
+
 	/** GET và POST khai báo cho cùng một đường dẫn: phương thức sau không xoá phương thức trước. */
 	public function test_rest_methods_on_same_path(): void {
 		rest_get_server();
@@ -149,6 +201,32 @@ class RoutesTest extends TestCase {
 		$html = Funcs::view('auth.login')->render();
 		$this->assertStringContainsString('name="_wpnonce"', $html);
 		$this->assertStringContainsString('/auth/login"', $html);
+	}
+
+}
+
+class ControllerWithErrors extends BaseController {
+
+	use InstancesTrait;
+
+	public function customProperties() {
+		$this->middleware('can:khong-co')->only('denied');
+	}
+
+	public function denied() {}
+
+	public function model(UsersModel $user) {}
+
+	public function unauthorized() {
+		throw new AuthorizationException();
+	}
+
+	public function invalid() {
+		throw ValidationException::withMessages(['name' => ['Sai tên.']]);
+	}
+
+	public function broken() {
+		throw new \RuntimeException('Lỗi trong action.');
 	}
 
 }
