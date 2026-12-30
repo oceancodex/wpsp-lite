@@ -565,6 +565,42 @@ class RoutesTest extends TestCase {
 		}
 	}
 
+	/** Shortcode "contact" đặt ở trang /contact/: tên của shortcode không phải đường dẫn, model vẫn do container tạo như ở các trang khác. */
+	public function test_component_name_in_the_url_does_not_bind_models(): void {
+		$route = Shortcodes::instance()->shortcode('wpsp-lite-test', [ControllerWithErrors::class, 'denied']);
+		$id    = $this->makeUser('administrator')->id;
+
+		foreach (['/', '/wpsp-lite-test/', $route->fullPath] as $uri) {
+			$params = (new \ReflectionMethod(Shortcodes::class, 'getCallParams'))->invoke(
+				Shortcodes::instance(), $route->path, $route->fullPath, $uri, fn($atts, UsersModel $user, Status $status, UsersModel $user_id) => null, null,
+				['route' => $route, 'atts' => [], 'status' => 'draft', 'user_id' => $id]
+			);
+			$this->assertSame([], $params['atts']);
+			$this->assertArrayNotHasKey('user', $params);
+
+			// Đối số do WordPress truyền vào vẫn được đổi thành enum và model.
+			$this->assertSame(Status::Draft, $params['status']);
+			$this->assertSame($id, $params['user_id']->id);
+		}
+	}
+
+	/** Class của trang có tên kết thúc bằng tên của một loại route. */
+	#[DataProvider('classesNamedLikeRouteTypes')]
+	public function test_class_name_does_not_change_the_parameters(string $class): void {
+		$route = Apis::instance()->get('wpsp-lite-test/{code}', [$class, 'show']);
+		$page  = $class::instance();
+		$call  = fn(string $method, ...$args) => (new \ReflectionMethod($class, $method))->invoke($page, ...$args);
+
+		$this->assertSame('abc', $call('getCallParams', $route->path, $route->fullPath, '/wpsp-lite-test/abc', $page, 'show', ['route' => $route])['code']);
+
+		// do_action() không có đối số vẫn truyền '' vào callback của add_menu_page().
+		$this->assertSame([], $call('mapHookArgs', (new \ReflectionMethod($class, 'show'))->getParameters(), ['']));
+	}
+
+	public static function classesNamedLikeRouteTypes(): array {
+		return [[OrderActions::class], [OrderAjaxs::class], [OrderFilters::class]];
+	}
+
 	/** "blog/{slug?}": bỏ trống tham số cuối thì không cần dấu "/". */
 	public function test_optional_parameter(): void {
 		$pattern = '/^' . Funcs::instance()->_regexPath('blog/{slug?}') . '$/iu';
@@ -777,6 +813,18 @@ class ControllerWithErrors extends BaseController {
 	}
 
 }
+
+class OrderFilters extends BaseController {
+
+	use InstancesTrait;
+
+	public function show($code) {}
+
+}
+
+class OrderActions extends OrderFilters {}
+
+class OrderAjaxs extends OrderFilters {}
 
 /** Kiểu WPSP: $args và tham số viết sau dấu ":". */
 class MiddlewareWithArgs {
