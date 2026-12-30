@@ -46,6 +46,55 @@ PHP);
 		return ['LF' => ["\n"], 'CRLF' => ["\r\n"]];
 	}
 
+	/** Tên trùng với class mà tệp mẫu của lệnh đã import tạo ra tệp làm sập cả site: phải từ chối trước khi ghi. */
+	#[DataProvider('commandNames')]
+	public function test_names_used_by_the_stub_are_refused(string $name, string $value, bool $allowed): void {
+		$command = $this->command($name);
+
+		if (!$allowed) {
+			$this->expectExceptionMessage('already imports a class named');
+		}
+
+		$command->validateSlug($value);
+		$this->assertTrue($allowed);
+	}
+
+	public static function commandNames(): array {
+		return [
+			['make:shortcode', 'request', false],
+			['make:shortcode', 'FUNCS', false],
+			['make:admin-page', 'baseadminpage', false],
+			['make:nav-menu', 'request', false],
+			['make:customize', 'ExampleControl', false],
+			['make:shortcode', 'request-list', true],
+			['make:wp-role', 'request', true], // Tệp mẫu của lệnh này không dùng Request.
+		];
+	}
+
+	public function test_names_longer_than_wordpress_allows_are_refused(): void {
+		$command = $this->command('make:post-type');
+		$command->validateLength(str_repeat('a', 20), 20);
+
+		$this->expectExceptionMessage('at most 20 characters, this one has 21');
+		$command->validateLength(str_repeat('a', 21), 20);
+	}
+
+	private function command(string $name): object {
+		return new class($name) {
+			use CommandsTrait;
+
+			public function __construct(private string $name) {}
+
+			public function getName(): string {
+				return $this->name;
+			}
+
+			public function fail(string $message): never {
+				throw new \RuntimeException($message);
+			}
+		};
+	}
+
 	/** Bộ test chạy ngoài wp-admin, nơi WordPress không nạp sẵn các hàm về màn hình mà bảng cần. */
 	public function test_list_table_works_outside_wp_admin_and_reads_its_defaults_from_funcs(): void {
 		$_GET['page'] = 'wpsp-lite-test';

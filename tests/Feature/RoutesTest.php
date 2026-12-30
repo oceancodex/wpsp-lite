@@ -156,6 +156,46 @@ class RoutesTest extends TestCase {
 		$this->assertSame($expected, rest_do_request(new \WP_REST_Request('GET', "/$route->namespace/$route->version/wpsp-lite-test-action/$url"))->get_data());
 	}
 
+	/** Tham số kiểu enum nhận case có giá trị tương ứng, giá trị lạ là 404. Middleware "can:" cũng nhận enum như action. */
+	public function test_enum_parameters(): void {
+		rest_get_server();
+
+		$seen = [];
+		$hook = Funcs::instance()->_getAppShortName() . '_authorization_denied';
+		add_filter($hook, $listener = function($ability, $arguments) use (&$seen) {
+			$seen = $arguments;
+		}, 10, 2);
+
+		$action = fn(Status $status, Level $level = Level::Low, ?Status $other = null) => [$status, $level, $other];
+		$open   = Apis::instance()->get('wpsp-lite-test-enum/{status}', $action);
+		$closed = Apis::instance()->get('wpsp-lite-test-enum-can/{status}', $action)->middleware('can:wpsp-lite-khong-co,status');
+
+		$call = function($route, string $status, array $query = []) {
+			Apis::instance()->registerRestRoute($route);
+			$request = new \WP_REST_Request('GET', "/$route->namespace/$route->version/" . str_replace('{status}', $status, $route->fullPath));
+			$request->set_query_params($query);
+			return rest_do_request($request);
+		};
+
+		try {
+			$this->assertSame([Status::Draft, Level::Low, null], $call($open, 'draft')->get_data());
+			$this->assertSame([Status::Public, Level::High, Status::Draft], $call($open, 'public', ['level' => '2', 'other' => 'draft'])->get_data());
+			$this->assertSame([Status::Draft, Level::Low, null], $call($open, 'draft', ['level' => '', 'other' => ''])->get_data());
+
+			foreach ([['khac', []], ['draft', ['level' => '9']], ['draft', ['level' => 'abc']], ['draft', ['other' => ['draft']]]] as [$status, $query]) {
+				$this->assertSame(404, $call($open, $status, $query)->get_status());
+			}
+
+			wp_set_current_user($this->makeUser()->id);
+			$this->assertSame(403, $call($closed, 'draft')->get_status());
+			$this->assertSame([Status::Draft], $seen);
+			$this->assertSame(404, $call($closed, 'khac')->get_status());
+		}
+		finally {
+			remove_filter($hook, $listener);
+		}
+	}
+
 	/** rest_do_request(): route từ chối thì nơi gọi nhận mã lỗi, trang đang mở vẫn chạy tiếp. */
 	public function test_internal_rest_request_returns_errors(): void {
 		rest_get_server();
@@ -469,6 +509,23 @@ class RoutesTest extends TestCase {
 		$this->assertStringEndsWith('/wpsp-lite-test-link/{id}?q=a b', Funcs::route('Apis', 'wpsp-lite-test.link', ['id' => '{id}', 'q' => 'a b'], true, false));
 	}
 
+	/** Model và enum đưa vào link bằng khoá, giá trị của chúng. Không ghi tên thì điền lần lượt vào các tham số của đường dẫn. */
+	public function test_link_accepts_models_and_unnamed_values(): void {
+		Apis::instance()->get('wpsp-lite-test-link/{user}/{status}', fn($user, $status) => null)->name('wpsp-lite-test.link-model');
+
+		$user = $this->makeUser();
+		$link = fn($args) => Funcs::route('Apis', 'wpsp-lite-test.link-model', $args, true);
+		$path = "/wpsp-lite-test-link/$user->id/draft";
+
+		$this->assertStringEndsWith($path, $link(['user' => $user, 'status' => Status::Draft]));
+		$this->assertStringEndsWith($path, $link([$user, 'draft']));
+		$this->assertStringEndsWith($path, $link(['status' => 'draft', $user]));
+		$this->assertStringEndsWith("/wpsp-lite-test-link/$user->id", $link($user));
+
+		parse_str((string)parse_url($link([$user, 'draft', 'level' => Level::High, 'list' => [$user]]), PHP_URL_QUERY), $query);
+		$this->assertSame(['level' => '2', 'list' => [(string)$user->id]], array_intersect_key($query, ['level' => 1, 'list' => 1]));
+	}
+
 	/** Method chưa hỗ trợ (where(), withoutMiddleware()...) hoặc gõ sai: bỏ hẳn route đó, không mở ra route thiếu ràng buộc. */
 	public function test_unsupported_chained_method_drops_the_route(): void {
 		$manager = RouteManager::instance();
@@ -641,6 +698,20 @@ class MiddlewareWithArgs {
 	public function handle($request, \Closure $next, $args = [], ...$parameters) {
 		return array_merge($args['abilities'] ?? [], $parameters) === ['a', 'b'] ? $next($request) : false;
 	}
+
+}
+
+enum Status: string {
+
+	case Draft  = 'draft';
+	case Public = 'public';
+
+}
+
+enum Level: int {
+
+	case Low  = 1;
+	case High = 2;
 
 }
 
