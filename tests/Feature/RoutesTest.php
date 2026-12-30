@@ -226,6 +226,62 @@ class RoutesTest extends TestCase {
 		}
 	}
 
+	/** [action, mã trả về khi URL không có tham số] */
+	public static function actionsWithParameters(): array {
+		return [
+			'enum'                       => [fn(Status $status) => 'ok', 404],
+			'model'                      => [fn(UsersModel $user) => 'ok', 404],
+			'số'                         => [fn(int $id) => 'ok', 404],
+			'không khai kiểu'            => [fn($id) => 'ok', 200],
+			'cho phép null'              => [fn(?Status $status, ?UsersModel $user, ?int $id) => 'ok', 200],
+			'có giá trị mặc định'        => [fn(Status $status = Status::Draft, int $id = 1) => 'ok', 200],
+			'đối tượng do container tạo' => [fn(Request $request, ControllerWithErrors $controller) => 'ok', 200],
+		];
+	}
+
+	/** URL thiếu tham số bắt buộc của action là 404, không phải TypeError. */
+	#[DataProvider('actionsWithParameters')]
+	public function test_missing_required_parameter(\Closure $action, int $status): void {
+		rest_get_server();
+		$route = Apis::instance()->get('wpsp-lite-test-missing', $action);
+		Apis::instance()->registerRestRoute($route);
+
+		$this->assertSame($status, rest_do_request(new \WP_REST_Request('GET', "/$route->namespace/$route->version/wpsp-lite-test-missing"))->get_status());
+	}
+
+	/** Hook không truyền enum / model mà action bắt buộc phải có: chỉ bỏ qua action đó, filter giữ nguyên giá trị, ghi log một lần. */
+	public function test_hook_without_a_required_model_is_skipped(): void {
+		$app = Funcs::app();
+		$old = $app->bound('log') ? $app->make('log') : null; // Lite không có logger.
+		$log = new class {
+			public array $messages = [];
+
+			public function error($message, array $context = []): void {
+				$this->messages[] = $message;
+			}
+		};
+		$app->instance('log', $log);
+
+		try {
+			foreach ([
+				fn($value, UsersModel $user) => "$value|model",
+				fn($value, Status $status) => "$value|enum",
+				fn($value, ?UsersModel $user, ?Status $status) => "$value|null",
+			] as $action) {
+				RouteManager::instance()->executeRoute(Filters::instance()->filter('wpsp-lite-test-missing', $action));
+			}
+
+			$this->assertSame('a|null', apply_filters('wpsp-lite-test-missing', 'a'));
+			$this->assertSame('b|null', apply_filters('wpsp-lite-test-missing', 'b'));
+			$this->assertCount(2, $log->messages);
+			$this->assertStringContainsString('Skipped the "wpsp-lite-test-missing" filter.', $log->messages[0]);
+		}
+		finally {
+			$old ? $app->instance('log', $old) : $app->forgetInstance('log');
+			remove_all_filters('wpsp-lite-test-missing');
+		}
+	}
+
 	/** rest_do_request(): route từ chối thì nơi gọi nhận mã lỗi, trang đang mở vẫn chạy tiếp. */
 	public function test_internal_rest_request_returns_errors(): void {
 		rest_get_server();
