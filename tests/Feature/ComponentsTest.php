@@ -79,6 +79,29 @@ PHP);
 		$command->validateLength(str_repeat('a', 21), 20);
 	}
 
+	/** Đăng ký lại một tên WordPress đang dùng thì bài viết cũ, trang tác giả hoặc trình soạn thảo ngừng hoạt động. */
+	public function test_names_used_by_wordpress_are_refused(): void {
+		$command = $this->command('make:post-type');
+		$refused = function(string $name) use ($command): bool {
+			try {
+				$command->ensureNotUsedByWordPress($name);
+				return false;
+			}
+			catch (\RuntimeException $e) {
+				return str_contains($e->getMessage(), 'already used by WordPress');
+			}
+		};
+
+		// Gồm cả những loại mà phiên bản WordPress đang chạy mới thêm.
+		foreach ([...get_post_types(['_builtin' => true]), ...get_taxonomies(['_builtin' => true]), 'Post', 'author', 'year', 'categories', 'block-types'] as $name) {
+			$this->assertTrue($refused($name), $name);
+		}
+
+		foreach (['event', 'posts-list', 'author_book', 'product', 'calendar', 'status'] as $name) {
+			$this->assertFalse($refused($name), $name);
+		}
+	}
+
 	private function command(string $name): object {
 		return new class($name) {
 			use CommandsTrait;

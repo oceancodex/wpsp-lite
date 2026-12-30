@@ -5,12 +5,14 @@ namespace WPSPLITE\Tests\Feature;
 use PHPUnit\Framework\Attributes\DataProvider;
 use WPSPCORELITE\App\Auth\Access\AuthorizationException;
 use WPSPCORELITE\App\Http\Controllers\BaseController;
+use WPSPCORELITE\App\Http\Request;
 use WPSPCORELITE\App\Validation\ValidationException;
 use WPSPCORELITE\App\WordPress\NavigationMenus\Menus\BaseNavigationMenu;
 use WPSPCORELITE\App\WordPress\PostTypes\BasePostType;
 use WPSPCORELITE\App\WordPress\RewriteFrontPages\BaseRewriteFrontPage;
 use WPSPCORELITE\App\WordPress\Taxonomies\BaseTaxonomy;
 use WPSPLITE\App\Models\UsersModel;
+use WPSPLITE\App\Widen\Routes\AdminPages\AdminPages;
 use WPSPLITE\App\Widen\Routes\Apis\Apis;
 use WPSPLITE\App\Widen\Routes\Filters\Filters;
 use WPSPLITE\App\Widen\Routes\PostTypes\PostTypes;
@@ -193,6 +195,34 @@ class RoutesTest extends TestCase {
 		}
 		finally {
 			remove_filter($hook, $listener);
+		}
+	}
+
+	/** Middleware của trang quản trị chạy trên mọi trang: không có model hay case của enum thì chỉ chặn route đó, không dừng trang đang mở. */
+	public function test_missing_route_model_does_not_stop_other_pages(): void {
+		$user = $this->makeUser('administrator');
+		wp_set_current_user($user->id);
+
+		$pages   = AdminPages::instance();
+		$request = fn(array $query) => new Request($query, [], [], [], [], ['REQUEST_URI' => '/wp-admin/admin.php?' . http_build_query($query)]);
+		$call    = fn(string $method, ...$args) => (new \ReflectionMethod($pages, $method))->invoke($pages, ...$args);
+
+		foreach ([
+			'user'   => [fn(UsersModel $user) => null, 'edit_user', [[], ['user' => 0], ['user' => PHP_INT_MAX]], ['user' => $user->id]],
+			'status' => [fn(Status $status) => null, 'read', [['status' => 'khac']], ['status' => 'draft']],
+		] as $name => [$action, $ability, $missing, $found]) {
+			$route  = $pages->get('wpsp-lite-test-' . $name, $action)->can($ability, $name);
+			$passed = fn(array $query) => $call('isPassedMiddleware', $route->middlewares, $request($query + ['page' => 'khac']), ['route' => $route]);
+
+			foreach ($missing as $query) {
+				$this->assertFalse($passed($query));
+			}
+
+			$this->assertTrue($passed($found));
+
+			// Mở đúng trang của route thì mới gửi trang lỗi 404.
+			$this->assertFalse($call('isServingRoute', $route, $request(['page' => 'khac'])));
+			$this->assertTrue($call('isServingRoute', $route, $request(['page' => 'wpsp-lite-test-' . $name])));
 		}
 	}
 
