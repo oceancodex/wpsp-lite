@@ -147,7 +147,7 @@ composer install --no-dev --optimize-autoloader
 ```
 
 ```
-php -d memory_limit=-1 "$(composer global config bin-dir --absolute --quiet)/php-scoper" add-prefix --force
+php -d memory_limit=-1 "$(composer global config bin-dir --absolute --quiet)/php-scoper" scope --force
 ```
 
 ```
