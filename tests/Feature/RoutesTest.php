@@ -42,6 +42,25 @@ class RoutesTest extends TestCase {
 		$this->assertSame($first, (new \ReflectionMethod(BaseRewriteFrontPage::class, 'requestPathCandidates'))->invoke($page, $route, $uri)[0]);
 	}
 
+	/** Website không có Page "rewrite-front-pages": body_class() không được đọc thuộc tính của null. */
+	public function test_rewrite_page_without_a_page_has_a_queried_object(): void {
+		global $wp_query;
+		$backup   = $wp_query;
+		$wp_query = new \WP_Query();
+		$wp_query->set('is_rewrite', 'true');
+		$wp_query->set_404();
+
+		try {
+			(new \ReflectionClass(\WPSPLITE\App\WordPress\RewriteFrontPages\wpsp_lite_with_template::class))->newInstanceWithoutConstructor()->preventNotFound();
+
+			$this->assertFalse($wp_query->is_404);
+			$this->assertSame('page', $wp_query->get_queried_object()->post_type);
+			$this->assertContains('page-id-0', get_body_class());
+		} finally {
+			$wp_query = $backup;
+		}
+	}
+
 	/** WordPress cài trong thư mục con (https://site.com/blog) hoặc multisite dạng thư mục. */
 	public function test_subdirectory_is_removed_from_request_uri(): void {
 		$home = static fn() => 'https://site.com/blog';
