@@ -7,6 +7,7 @@ use WPSPLITE\App\Http\Controllers\ApisController;
 use WPSPLITE\App\Http\Middleware\ApiTokenAuthentication;
 use WPSPLITE\App\Http\Middleware\EnsureEmailIsVerified;
 use WPSPLITE\App\Http\Middleware\PreventRequestForgery;
+use WPSPLITE\App\Models\UsersModel;
 use WPSPLITE\App\Widen\Support\Facades\Auth;
 use WPSPLITE\Funcs;
 use WPSPLITE\Tests\TestCase;
@@ -33,15 +34,96 @@ class AuthTest extends TestCase {
 		}
 	}
 
+	/** Site đơn và multisite lưu cài đặt này ở hai nơi khác nhau. null: trả lại cài đặt của website. */
+	private function allowRegistration(?bool $allow): void {
+		remove_all_filters('pre_option_users_can_register');
+		remove_all_filters('pre_site_option_registration');
+
+		if ($allow !== null) {
+			add_filter('pre_option_users_can_register', fn() => $allow ? '1' : '0');
+			add_filter('pre_site_option_registration', fn() => $allow ? 'user' : 'none');
+		}
+	}
+
+	/** Trước đây database báo lỗi ở rule "unique" và trang trả về 500. */
+	public function test_register_rejects_a_name_with_invalid_utf8(): void {
+		$this->allowRegistration(true);
+
+		try {
+			$this->controller()->register($this->jsonRequest(['name' => "a\xff\xfe", 'email' => 'a@example.com', 'password' => 'mat-khau-123', 'password_confirmation' => 'mat-khau-123']));
+			$this->fail('Tên sai UTF-8 không bị từ chối.');
+		}
+		catch (ValidationException $e) {
+			$this->assertSame(['name'], array_keys($e->errors()));
+		}
+		finally {
+			$this->allowRegistration(null);
+		}
+	}
+
+	/** Hai lần gửi form cùng lúc: lần sau phải chờ rồi mới kiểm tra, nếu không WordPress tạo hai tài khoản trùng nhau. */
+	public function test_register_waits_for_another_registration(): void {
+		global $wpdb;
+
+		$name  = 'wpsp_test_' . bin2hex(random_bytes(5));
+		$data  = ['name' => $name, 'email' => $name . '@example.com', 'password' => 'mat-khau-123', 'password_confirmation' => 'mat-khau-123'];
+		$other = new \wpdb(DB_USER, DB_PASSWORD, DB_NAME, DB_HOST); // Kết nối của request khác.
+		$lock  = null;
+		$state = [];
+
+		// Lúc request này xin khóa, request kia vừa tạo xong tài khoản.
+		$onQuery = function($query) use (&$lock, &$onQuery, $data) {
+			if (preg_match("/GET_LOCK\('([^']+)'/", $query, $match)) {
+				$lock = $match[1];
+				remove_filter('query', $onQuery);
+				UsersModel::create(['login' => $data['name'], 'email' => $data['email'], 'password' => $data['password']]);
+			}
+			return $query;
+		};
+		// Lúc lưu tài khoản, request khác không lấy được khóa.
+		$onInsert = function($insert) use (&$lock, &$state, $other) {
+			$state[] = $other->get_var($other->prepare('SELECT IS_FREE_LOCK(%s)', (string)$lock));
+			return $insert;
+		};
+
+		$this->allowRegistration(true);
+		add_filter('query', $onQuery);
+
+		try {
+			try {
+				$this->controller()->register($this->jsonRequest($data));
+				$this->fail('Tài khoản trùng không bị từ chối.');
+			}
+			catch (ValidationException $e) {
+				$this->assertSame(['name', 'email'], array_keys($e->errors()));
+			}
+
+			$this->assertSame('1', $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $wpdb->users WHERE user_login = %s", $name)));
+			$this->assertSame('1', $other->get_var($other->prepare('SELECT IS_FREE_LOCK(%s)', $lock)), 'Dữ liệu sai cũng phải mở khóa.');
+
+			add_filter('wp_pre_insert_user_data', $onInsert);
+			$response = $this->controller()->register($this->jsonRequest(['name' => $name . 'x', 'email' => 'x' . $data['email']] + $data));
+
+			$this->assertSame(201, $response->get_status());
+			$this->assertSame(['0'], $state);
+			$this->assertSame('1', $other->get_var($other->prepare('SELECT IS_FREE_LOCK(%s)', $lock)));
+		}
+		finally {
+			remove_filter('query', $onQuery);
+			remove_filter('wp_pre_insert_user_data', $onInsert);
+			$this->allowRegistration(null);
+			$other->close();
+		}
+	}
+
 	public function test_register(): void {
 		$name = 'wpsp_test_' . bin2hex(random_bytes(5));
 		$data = ['name' => $name, 'email' => $name . '@example.com', 'password' => 'mat-khau-123', 'password_confirmation' => 'mat-khau-123', 'role' => 'administrator'];
 
-		add_filter('pre_option_users_can_register', $closed = fn() => '0');
+		$this->allowRegistration(false);
 		$this->assertSame(403, $this->controller()->register($this->jsonRequest($data))->get_status());
-		remove_filter('pre_option_users_can_register', $closed);
 
-		add_filter('pre_option_users_can_register', $open = fn() => '1');
+		$this->allowRegistration(true);
 		try {
 			$response = $this->controller()->register($this->jsonRequest($data));
 			$this->assertSame(201, $response->get_status());
@@ -57,7 +139,7 @@ class AuthTest extends TestCase {
 			$this->controller()->register($this->jsonRequest(['name' => $name . 'x', 'email' => $taken] + $data));
 		}
 		finally {
-			remove_filter('pre_option_users_can_register', $open);
+			$this->allowRegistration(null);
 		}
 	}
 

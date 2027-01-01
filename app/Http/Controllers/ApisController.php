@@ -69,22 +69,32 @@ class ApisController extends BaseController {
 			return $this->respond(false, null, 'registration-disabled', 403, $this->authUrl('register'));
 		}
 
-		$data = $request->validate([
-			'name'     => ['required', 'string', 'max:60', 'unique:wp.users,user_login', function($attribute, $value, $fail) {
-				if (!validate_username($value)) {
-					$fail(Funcs::trans('The name contains invalid characters.', null, true));
-				}
-			}],
-			'email'    => 'required|email|max:100|unique:wp.users,user_email',
-			'password' => 'required|string|min:8|max:4096|confirmed',
-		]);
+		// Form được gửi nhiều lần cùng lúc: xử lý lần lượt, để request sau thấy tài khoản mà request trước vừa tạo.
+		if (!$this->lockRegistration()) {
+			return $this->respond(false, null, 'registration-failed', 422, $this->authUrl('register'));
+		}
 
 		try {
-			// Vai trò do WordPress gán theo "Vai trò mặc định của thành viên mới", không nhận từ request.
-			$user = UsersModel::create(['login' => $data['name'], 'email' => $data['email'], 'password' => $data['password']]);
+			$data = $request->validate([
+				'name'     => ['required', 'string', 'max:60', 'unique:wp.users,user_login', function($attribute, $value, $fail) {
+					if (!validate_username($value)) {
+						$fail(Funcs::trans('The name contains invalid characters.', null, true));
+					}
+				}],
+				'email'    => 'required|email|max:100|unique:wp.users,user_email',
+				'password' => 'required|string|min:8|max:4096|confirmed',
+			]);
+
+			try {
+				// Vai trò do WordPress gán theo "Vai trò mặc định của thành viên mới", không nhận từ request.
+				$user = UsersModel::create(['login' => $data['name'], 'email' => $data['email'], 'password' => $data['password']]);
+			}
+			catch (\RuntimeException $e) {
+				return $this->respond(false, null, 'registration-failed', 422, $this->authUrl('register'));
+			}
 		}
-		catch (\RuntimeException $e) {
-			return $this->respond(false, null, 'registration-failed', 422, $this->authUrl('register'));
+		finally {
+			$this->unlockRegistration();
 		}
 
 		do_action('wpsp_lite_user_registered', $user->wpUser());
@@ -94,6 +104,30 @@ class ApisController extends BaseController {
 		ActivityLogModel::record('auth', 'Đăng ký tài khoản: ' . $user->login);
 
 		return $this->respond(true, $this->currentUser(), 'register-success', 201, Funcs::route('RewriteFrontPages', 'wpsp_lite_verification.notice', true));
+	}
+
+	/**
+	 * Bảng users của WordPress không có unique key cho tên và email, nên rule "unique" không đủ khi có nhiều request cùng lúc.
+	 * Dùng khóa của MySQL: không phụ thuộc cache store, và tự mở khi kết nối đóng.
+	 */
+	private function lockRegistration(): bool {
+		global $wpdb;
+
+		// "0": đã chờ 5 giây mà request khác chưa xong. null: database không hỗ trợ GET_LOCK (vd: SQLite), vẫn cho đăng ký.
+		return $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 5)', $this->registrationLockName())) !== '0';
+	}
+
+	private function unlockRegistration(): void {
+		global $wpdb;
+
+		$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $this->registrationLockName()));
+	}
+
+	/** Theo bảng users: multisite và các plugin khác dùng WPSP có chung bảng này. MySQL giới hạn tên khóa 64 ký tự. */
+	private function registrationLockName(): string {
+		global $wpdb;
+
+		return 'wp_register_' . md5(DB_NAME . '.' . $wpdb->users);
 	}
 
 	public function logout() {

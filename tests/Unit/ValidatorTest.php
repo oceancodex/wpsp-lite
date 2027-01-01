@@ -32,6 +32,8 @@ class ValidatorTest extends TestCase {
 			'confirmed thiếu'           => [['f' => 'x'], 'confirmed', false],
 			'regex có dấu phẩy'         => [['f' => 'aaa'], 'regex:/^a{2,3}$/', true],
 			'mảng thay vì chuỗi'        => [['f' => ['a']], 'string', false],
+			'chuỗi sai UTF-8'           => [['f' => "a\xff\xfe"], 'string', false],
+			'chuỗi nhiều ngôn ngữ'      => [['f' => 'tiếng Việt 日本 😀'], 'string', true],
 			'mảng thay vì email'        => [['f' => ['a@example.com']], 'email', false],
 			'url javascript'            => [['f' => 'javascript://x/%0aalert(1)'], 'url', false],
 			'required_if'               => [['type' => 'a'], 'required_if:type,a', false],
