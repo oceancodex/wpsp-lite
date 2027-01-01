@@ -245,6 +245,7 @@ php artisan route:remap
 |---|---|
 | `Cache::store('file')->tags()` | Dùng store có hỗ trợ tag: `transient`, `redis`... |
 | `config('cache.class')`, `cache.limiter_class`, `auth.gate_class` | `$this->app->extend()` trong provider |
+| Rule `string` từ chối chuỗi sai UTF-8 | Laravel chấp nhận. Kiểm tra thêm bằng `mb_check_encoding()` |
 | `config('auth.policy_namespaces')` | `Gate::guessPolicyNamesUsing()` |
 | `Gate::resolvePoliciesUsing()`, `Gate::explain()`, `Gate::withCapabilityFallback()` | Không có. Bật tắt hỏi capability bằng `config('auth.capability_fallback')` |
 | `$file->isImage()`, `exists()`, `delete()`, `rename()`, `copy()`, `hash()` của file upload | `$file->getMimeType()`, `$file->move()`, `hash_file()`, `File::...` |

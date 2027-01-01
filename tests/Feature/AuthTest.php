@@ -91,8 +91,8 @@ class AuthTest extends TestCase {
 
 		try {
 			try {
-				$this->controller()->register($this->jsonRequest($data));
-				$this->fail('Tài khoản trùng không bị từ chối.');
+				// wpsp-core kiểm tra "unique" bằng kết nối riêng, không thấy tài khoản nằm trong transaction của test: WordPress từ chối ở bước lưu.
+				$this->assertSame(422, $this->controller()->register($this->jsonRequest($data))->get_status(), 'Tài khoản trùng không bị từ chối.');
 			}
 			catch (ValidationException $e) {
 				$this->assertSame(['name', 'email'], array_keys($e->errors()));

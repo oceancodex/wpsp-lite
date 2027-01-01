@@ -20,6 +20,11 @@ class LiteOnlyTest extends TestCase {
 		$this->assertNull($cache->tags(['compat'])->get('k'));
 	}
 
+	/** Rule "string" của Laravel chấp nhận chuỗi sai UTF-8. */
+	public function test_string_rule_rejects_invalid_utf8(): void {
+		$this->assertTrue(Funcs::validation()->make(['f' => "a\xff\xfe"], ['f' => 'string'])->fails());
+	}
+
 	public function test_config_works_without_extra_packages(): void {
 		$this->assertTrue(Config::instance()->has('app.name'));
 	}

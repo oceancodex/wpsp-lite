@@ -245,6 +245,53 @@ class RoutesTest extends TestCase {
 		}
 	}
 
+	/** [header của request, method] */
+	public static function adminRequests(): array {
+		$headers = [
+			'trình duyệt' => [],
+			'jQuery'      => ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest'],
+			'axios'       => ['HTTP_ACCEPT' => 'application/json, text/plain, */*'],
+		];
+		$cases   = [];
+
+		foreach ($headers as $name => $server) {
+			foreach (['GET', 'POST'] as $method) {
+				$cases["$name $method"] = [$server, $method];
+			}
+		}
+
+		return $cases;
+	}
+
+	/** jQuery ($.post, .load) và axios gửi kèm header riêng khi gọi trang quản trị: route vẫn phải chạy như request thường. */
+	#[DataProvider('adminRequests')]
+	public function test_admin_routes_run_for_every_kind_of_request(array $server, string $method): void {
+		require_once ABSPATH . 'wp-admin/includes/class-wp-screen.php';
+		require_once ABSPATH . 'wp-admin/includes/screen.php';
+
+		$pages    = AdminPages::instance();
+		$property = new \ReflectionProperty($pages, 'request');
+		$before   = [$_SERVER, $property->getValue($pages), $GLOBALS['current_screen'] ?? null];
+
+		try {
+			$_SERVER                   = $server + array_diff_key($_SERVER, ['HTTP_ACCEPT' => 1]);
+			$GLOBALS['current_screen'] = \WP_Screen::get('toplevel_page_wpsp-lite-test');
+			$property->setValue($pages, new Request(['page' => 'wpsp-lite-test'], [], [], [], [], $server + [
+				'REQUEST_METHOD' => $method,
+				'REQUEST_URI'    => '/wp-admin/admin.php?page=wpsp-lite-test',
+			]));
+
+			AdminRequestPage::$calls = 0;
+			$pages->execute($pages->{strtolower($method)}('wpsp-lite-test', [AdminRequestPage::class, 'save']));
+
+			$this->assertSame(1, AdminRequestPage::$calls);
+		}
+		finally {
+			[$_SERVER, $request, $GLOBALS['current_screen']] = $before;
+			$property->setValue($pages, $request);
+		}
+	}
+
 	/** [action, mã trả về khi URL không có tham số] */
 	public static function actionsWithParameters(): array {
 		return [
@@ -924,6 +971,16 @@ class TaxonomyWithCustomProperties extends BaseTaxonomy {
 
 	public function customProperties() {
 		(self::$custom)($this);
+	}
+
+}
+
+class AdminRequestPage {
+
+	public static int $calls = 0;
+
+	public function save(): void {
+		self::$calls++;
 	}
 
 }
