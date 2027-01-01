@@ -95,6 +95,21 @@ class ValidatorTest extends TestCase {
 		$this->assertFalse($errors->has('z'));
 	}
 
+	/** Giống Laravel: $errors->first('email', '<b>:message</b>'). */
+	public function test_error_messages_accept_a_format(): void {
+		$errors = new \WPSPCORELITE\App\Support\MessageBag(['a' => ['Một', 'Hai'], 'b.1' => ['Ba']]);
+
+		$this->assertSame('<b>Một</b>', $errors->first('a', '<b>:message</b>'));
+		$this->assertSame('<b>Một</b>', $errors->first(null, '<b>:message</b>'));
+		$this->assertSame('', $errors->first('z', '<b>:message</b>'));
+		$this->assertSame(['a: Một', 'a: Hai'], $errors->get('a', ':key: :message'));
+		$this->assertSame(['b.1' => ['b.1: Ba']], $errors->get('b.*', ':key: :message'));
+		$this->assertSame('b.1: Ba', $errors->first('b.*', ':key: :message'));
+		$this->assertSame(['-Một', '-Hai', '-Ba'], $errors->all('-:message'));
+		$this->assertSame(['Một', 'Hai', 'Ba'], $errors->all());
+		$this->assertSame(['Một', 'Hai'], $errors->get('a'));
+	}
+
 	public function test_exception_and_unknown_rule(): void {
 		try {
 			Funcs::validation()->validate([], ['f' => 'required']);

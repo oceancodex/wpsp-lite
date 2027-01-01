@@ -102,7 +102,8 @@ class wpsp_lite_auth extends BaseRewriteFrontPage {
 
 	public function resetPassword(Request $request, $token = null) {
 		// Không để trình duyệt gửi URL chứa token sang website khác qua header Referer.
-		header('Referrer-Policy: no-referrer');
+		// Không dùng "no-referrer": trình duyệt sẽ gửi form với "Origin: null" và bị PreventRequestForgery từ chối.
+		header('Referrer-Policy: same-origin');
 
 		$email = $request->query('email');
 

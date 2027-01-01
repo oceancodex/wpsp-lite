@@ -56,7 +56,10 @@ class RoutesTest extends TestCase {
 			$this->assertFalse($wp_query->is_404);
 			$this->assertSame('page', $wp_query->get_queried_object()->post_type);
 			$this->assertContains('page-id-0', get_body_class());
+			// WordPress 6.4 đọc comment_count của $post khi in link RSS bình luận.
+			$this->assertFalse(apply_filters('feed_links_extra_show_post_comments_feed', true));
 		} finally {
+			remove_filter('feed_links_extra_show_post_comments_feed', '__return_false');
 			$wp_query = $backup;
 		}
 	}

@@ -164,6 +164,17 @@ class AuthTest extends TestCase {
 		$this->assertTrue(Funcs::auth()->validate(['login' => $user->login, 'password' => 'moi"123456']));
 	}
 
+	/** Với "no-referrer", trình duyệt gửi form kèm "Origin: null" và PreventRequestForgery từ chối: không ai đặt lại được mật khẩu. */
+	public function test_account_pages_let_the_browser_send_the_origin(): void {
+		$root  = dirname(__DIR__, 2);
+		$files = array_merge(glob($root . '/app/WordPress/RewriteFrontPages/*.php'), glob($root . '/resources/views/auth/*.php'));
+		$this->assertNotEmpty($files);
+
+		foreach ($files as $file) {
+			$this->assertDoesNotMatchRegularExpression('/^(?!\s*\/\/).*(Referrer-Policy|name="referrer").*no-referrer(?!-when)/mi', file_get_contents($file), $file);
+		}
+	}
+
 	public function test_email_verification(): void {
 		$user   = $this->makeUser();
 		$verify = Auth::emailVerification();
@@ -192,8 +203,12 @@ class AuthTest extends TestCase {
 		$this->assertSame(403, $csrf->handle($this->jsonRequest(['_wpnonce' => 'sai']), $next)->get_status());
 		$valid = $this->jsonRequest(['_wpnonce' => wp_create_nonce('wp_rest')]);
 		$this->assertSame('next', $csrf->handle($valid, $next));
-		$valid->headers->set('Origin', 'https://evil.example');
-		$this->assertSame(403, $csrf->handle($valid, $next)->get_status());
+		$valid->headers->set('Origin', untrailingslashit(home_url()));
+		$this->assertSame('next', $csrf->handle($valid, $next));
+		foreach (['https://evil.example', 'null'] as $origin) {
+			$valid->headers->set('Origin', $origin);
+			$this->assertSame(403, $csrf->handle($valid, $next)->get_status());
+		}
 
 		// API token.
 		$token = Auth::apiToken()->issue($user->wpUser());
