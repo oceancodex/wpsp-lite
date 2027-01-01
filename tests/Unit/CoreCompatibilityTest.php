@@ -28,6 +28,16 @@ class CoreCompatibilityTest extends TestCase {
 		$this->assertSame('', $request('/bloggers', '/blog/index.php')->getBaseUrl());
 	}
 
+	public function test_request_array_accepts_a_list_of_keys(): void {
+		$request = new Request(['a' => '1', 'b' => ['x'], 'c' => '3']);
+
+		$this->assertSame(['a' => '1', 'b' => ['x']], $request->array(['a', 'b', 'missing']));
+		$this->assertSame(['x'], $request->array('b'));
+		$this->assertSame(['1'], $request->array('a'));
+		$this->assertSame([], $request->array('missing'));
+		$this->assertSame(['a' => '1', 'b' => ['x'], 'c' => '3'], $request->array());
+	}
+
 	public function test_config_works_without_extra_packages(): void {
 		$this->assertNotEmpty(Funcs::config('app.name'));
 		$this->assertSame('x', Funcs::config('khong.co', 'x'));
