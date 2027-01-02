@@ -26,7 +26,7 @@
         <input type="password" name="password" id="password" tabindex="1" value="" autocomplete="current-password"/>
         <div style="display: flex; align-items: center;">
             <input type="checkbox" class="checkbox" name="remember" id="remember" tabindex="2" />
-            <span style="margin-left: 5px;">Remember me</span>
+            <label for="remember" style="margin: 0 0 0 5px; font-weight: inherit;">Remember me</label>
         </div>
         <input type="submit" name="commit" value="Sign In" tabindex="3" class="lastInput"/>
     </form>

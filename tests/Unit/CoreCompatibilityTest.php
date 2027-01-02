@@ -3,6 +3,7 @@
 namespace WPSPLITE\Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
+use WPSPCORELITE\App\Http\IpUtils;
 use WPSPCORELITE\App\Http\Request;
 use WPSPLITE\App\Widen\Support\Facades\Cache;
 use WPSPLITE\Funcs;
@@ -77,8 +78,83 @@ class CoreCompatibilityTest extends TestCase {
 		$this->assertSame([1, [2, 3]], Funcs::app()->call(fn($a, ...$rest) => [$a, $rest], ['a' => 1, 2, 3]));
 	}
 
+	public function test_container_fills_a_variadic_parameter_from_a_binding(): void {
+		$app = Funcs::app();
+		$app->bind(CompatInterface::class, fn() => [new CompatClass(), new CompatClass()]);
+
+		try {
+			$this->assertCount(2, $app->call(fn(CompatInterface ...$items) => $items));
+			$this->assertCount(2, $app->make(CompatList::class)->items);
+		}
+		finally {
+			unset($app[CompatInterface::class]);
+		}
+	}
+
+	public function test_resolving_callbacks_run_once_for_an_interface(): void {
+		$app   = Funcs::app();
+		$calls = [];
+		$app->bind(CompatInterface::class, CompatClass::class);
+		$app->resolving(CompatInterface::class, function() use (&$calls) { $calls[] = 'resolving'; });
+		$app->afterResolving(CompatInterface::class, function() use (&$calls) { $calls[] = 'after'; });
+
+		try {
+			$app->make(CompatInterface::class);
+			$this->assertSame(['resolving', 'after'], $calls);
+
+			$app->make(CompatClass::class);
+			$this->assertSame(['resolving', 'after', 'resolving', 'after'], $calls);
+		}
+		finally {
+			unset($app[CompatInterface::class]);
+		}
+	}
+
+	/** Máy chủ nghe cả IPv4 và IPv6 báo địa chỉ dạng "::ffff:1.2.3.4". */
+	public function test_ipv4_mapped_addresses_are_ipv4_hosts(): void {
+		$this->assertTrue(IpUtils::checkIp('::ffff:1.2.3.4', '1.2.3.4'));
+		$this->assertTrue(IpUtils::checkIp('::ffff:10.1.2.3', ['10.0.0.0/8']));
+		$this->assertFalse(IpUtils::checkIp('::ffff:1.2.3.5', '1.2.3.4'));
+		$this->assertFalse(IpUtils::checkIp('1.2.3.4', '::ffff:0:0/96'));
+		$this->assertTrue(IpUtils::isPrivateIp('100.64.0.1'));
+		$this->assertTrue(IpUtils::isPrivateIp('2001:db8::1'));
+		$this->assertFalse(IpUtils::isPrivateIp('8.8.8.8'));
+	}
+
+	/** Người ngoài không được nhận là proxy của website để giả địa chỉ IP. */
+	public function test_private_proxies_do_not_include_public_visitors(): void {
+		$proxies = Request::getTrustedProxies();
+		$headers = Request::getTrustedHeaderSet();
+		$ip      = fn($remote) => (new Request([], [], [], [], [], ['REMOTE_ADDR' => $remote, 'HTTP_X_FORWARDED_FOR' => '9.9.9.9']))->ip();
+
+		try {
+			Request::setTrustedProxies(['PRIVATE_SUBNETS'], Request::HEADER_X_FORWARDED_FOR);
+			$this->assertSame('9.9.9.9', $ip('10.0.0.1'));
+			$this->assertSame('9.9.9.9', $ip('::ffff:10.0.0.1'));
+			$this->assertSame('::ffff:8.8.8.8', $ip('::ffff:8.8.8.8'));
+			$this->assertSame('8.8.8.8', $ip('8.8.8.8'));
+		}
+		finally {
+			Request::setTrustedProxies($proxies, $headers);
+		}
+	}
+
 	public function test_trans_replaces_laravel_placeholders(): void {
 		$this->assertSame('Chào An', Funcs::trans('Chào :name', ['name' => 'An']));
+	}
+
+}
+
+interface CompatInterface {}
+
+class CompatClass implements CompatInterface {}
+
+class CompatList {
+
+	public array $items;
+
+	public function __construct(CompatInterface ...$items) {
+		$this->items = $items;
 	}
 
 }

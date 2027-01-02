@@ -198,6 +198,7 @@ Thay trong mọi file `.php`, trừ thư mục `vendor`, theo **đúng thứ t�
 | `WPSPCORELITE\App\Support\Facades\Facade` | `Illuminate\Support\Facades\Facade` |
 | `WPSPCORELITE\App\Support\MessageBag` | `Illuminate\Support\MessageBag` |
 | `WPSPCORELITE\App\Validation\Factory` | `Illuminate\Validation\Factory` |
+| `WPSPCORELITE\App\Validation\ValidatedInput` | `Illuminate\Support\ValidatedInput` |
 | `WPSPCORELITE\App\Validation\Validator` | `Illuminate\Validation\Validator` |
 | `WPSPCORELITE\App\View\View` | `Illuminate\View\View` |
 
