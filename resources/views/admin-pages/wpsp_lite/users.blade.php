@@ -140,21 +140,21 @@
                                 <div class="input-group mt-2 mb-3">
                                     <label for="name">
                                         {{ wpsp_lite_trans('Name', null, true) }}:
-                                        <input type="text" id="name" name="name" class="w-100 mt-1" value="{{ $_POST['name'] ?? 'name_' . time() }}"/>
+                                        <input type="text" id="name" name="name" class="w-100 mt-1" value="{{ wp_unslash($_POST['name'] ?? 'name_' . time()) }}"/>
                                     </label>
                                 </div>
 
                                 <div class="input-group mt-2 mb-3">
                                     <label for="email">
                                         {{ wpsp_lite_trans('Email', null, true) }}:
-                                        <input type="text" id="email" name="email" class="w-100 mt-1" value="{{ $_POST['email'] ?? 'email_' . time() . '@example.com' }}"/>
+                                        <input type="text" id="email" name="email" class="w-100 mt-1" value="{{ wp_unslash($_POST['email'] ?? 'email_' . time() . '@example.com') }}"/>
                                     </label>
                                 </div>
 
                                 <div class="input-group mt-2">
                                     <label for="password">
                                         {{ wpsp_lite_trans('Password', null, true) }}:
-                                        <input type="text" id="password" name="password" class="w-100 mt-1" value="{{ $_POST['password'] ?? '123456' }}"/>
+                                        <input type="text" id="password" name="password" class="w-100 mt-1" value="{{ wp_unslash($_POST['password'] ?? '123456') }}"/>
                                     </label>
                                 </div>
 
@@ -221,8 +221,8 @@
         </form>
     @else
         <form method="GET">
-            <input type="hidden" name="page" value="{{ $_REQUEST['page'] ?? '' }}"/>
-            <input type="hidden" name="tab" value="{{ $_REQUEST['tab'] ?? '' }}"/>
+            <input type="hidden" name="page" value="{{ wp_unslash($_REQUEST['page'] ?? '') }}"/>
+            <input type="hidden" name="tab" value="{{ wp_unslash($_REQUEST['tab'] ?? '') }}"/>
             @php
                 $table?->prepare_items();
                 $table?->views();

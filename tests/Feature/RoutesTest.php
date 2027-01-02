@@ -10,6 +10,7 @@ use WPSPCORELITE\App\Validation\ValidationException;
 use WPSPCORELITE\App\WordPress\NavigationMenus\Menus\BaseNavigationMenu;
 use WPSPCORELITE\App\WordPress\PostTypes\BasePostType;
 use WPSPCORELITE\App\WordPress\RewriteFrontPages\BaseRewriteFrontPage;
+use WPSPCORELITE\App\WordPress\Shortcodes\BaseShortcode;
 use WPSPCORELITE\App\WordPress\Taxonomies\BaseTaxonomy;
 use WPSPLITE\App\Models\UsersModel;
 use WPSPLITE\App\Widen\Routes\AdminPages\AdminPages;
@@ -653,6 +654,36 @@ class RoutesTest extends TestCase {
 		}
 	}
 
+	/** Chữ tự in ra (echo, wp_nav_menu()...) phải nằm đúng chỗ của shortcode, không ra đầu trang hay lẫn vào JSON của REST API. */
+	public function test_printed_content_stays_in_the_place_of_the_shortcode(): void {
+		$level = ob_get_level();
+
+		try {
+			foreach (['printed' => 'in ra', 'returned' => 'trả về', 'both' => 'in ra, trả về', 'nothing' => ''] as $action => $expected) {
+				Shortcodes::instance()->execute(Shortcodes::instance()->shortcode("wpsp-lite-test-$action", [PrintingShortcode::class, $action]));
+				$this->assertSame("TRƯỚC $expected SAU", do_shortcode("TRƯỚC [wpsp-lite-test-$action] SAU"));
+			}
+
+			Shortcodes::instance()->execute(Shortcodes::instance()->shortcode('wpsp-lite-test-broken', [PrintingShortcode::class, 'broken']));
+
+			try {
+				do_shortcode('[wpsp-lite-test-broken]');
+				$this->fail('The exception disappeared.');
+			}
+			catch (\RuntimeException $e) {
+				$this->assertSame('Lỗi trong shortcode.', $e->getMessage());
+			}
+
+			$this->assertSame($level, ob_get_level());
+			$this->expectOutputString('');
+		}
+		finally {
+			foreach (['printed', 'returned', 'both', 'nothing', 'broken'] as $action) {
+				remove_shortcode("wpsp-lite-test-$action");
+			}
+		}
+	}
+
 	/** Class của trang có tên kết thúc bằng tên của một loại route. */
 	#[DataProvider('classesNamedLikeRouteTypes')]
 	public function test_class_name_does_not_change_the_parameters(string $class): void {
@@ -879,6 +910,32 @@ class ControllerWithErrors extends BaseController {
 
 	public function broken() {
 		throw new \RuntimeException('Lỗi trong action.');
+	}
+
+}
+
+class PrintingShortcode extends BaseShortcode {
+
+	use InstancesTrait;
+
+	public function printed() {
+		echo 'in ra';
+	}
+
+	public function returned() {
+		return 'trả về';
+	}
+
+	public function both() {
+		echo 'in ra, ';
+		return 'trả về';
+	}
+
+	public function nothing() {}
+
+	public function broken() {
+		echo 'in dở';
+		throw new \RuntimeException('Lỗi trong shortcode.');
 	}
 
 }

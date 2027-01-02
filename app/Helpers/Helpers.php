@@ -134,47 +134,47 @@ if (!function_exists('wpsp_lite_rate_limiter')) {
 
 if (!function_exists('wpsp_lite_abort')) {
 	function wpsp_lite_abort($code, $message = '', $headers = []) {
-		return new \WP_HTTP_Response($message, $code, $headers);
+		throw new \WPSPLITE\App\Exceptions\HttpException($code, $message, $headers);
 	}
 }
 if (!function_exists('wpsp_lite_abort_500')) {
 	function wpsp_lite_abort_500($message = 'Internal Server Error') {
-		return wpsp_lite_abort(500, $message);
+		wpsp_lite_abort(500, $message);
 	}
 }
 if (!function_exists('wpsp_lite_abort_404')) {
 	function wpsp_lite_abort_404($message = 'Page not found') {
-		return wpsp_lite_abort(404, $message);
+		wpsp_lite_abort(404, $message);
 	}
 }
 if (!function_exists('wpsp_lite_abort_403')) {
 	function wpsp_lite_abort_403(string $message = 'Forbidden') {
-		return wpsp_lite_abort(403, $message);
+		wpsp_lite_abort(403, $message);
 	}
 }
 if (!function_exists('wpsp_lite_abort_503')) {
 	function wpsp_lite_abort_503(string $message = 'Service Unavailable') {
-		return wpsp_lite_abort(503, $message);
+		wpsp_lite_abort(503, $message);
 	}
 }
 if (!function_exists('wpsp_lite_abort_401')) {
 	function wpsp_lite_abort_401(string $message = 'Unauthorized') {
-		return wpsp_lite_abort(401, $message);
+		wpsp_lite_abort(401, $message);
 	}
 }
 if (!function_exists('wpsp_lite_abort_400')) {
 	function wpsp_lite_abort_400(string $message = 'Bad Request') {
-		return wpsp_lite_abort(400, $message);
+		wpsp_lite_abort(400, $message);
 	}
 }
 if (!function_exists('wpsp_lite_abort_422')) {
 	function wpsp_lite_abort_422(string $message = 'Unprocessable Entity') {
-		return wpsp_lite_abort(422, $message);
+		wpsp_lite_abort(422, $message);
 	}
 }
 if (!function_exists('wpsp_lite_abort_405')) {
 	function wpsp_lite_abort_405(string $message = 'Method Not Allowed') {
-		return wpsp_lite_abort(405, $message);
+		wpsp_lite_abort(405, $message);
 	}
 }
 
